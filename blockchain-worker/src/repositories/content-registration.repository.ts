@@ -45,18 +45,23 @@ export const contentRegistrationTransactionRepository = {
     });
   },
 
-  async markSubmitted(
-    id: number,
-    txHash: string,
-  ) {
-    return prisma.contentRegistrationTransaction.update({
-      where: { id },
+  async claim(jobId: string) {
+    const updated = await prisma.contentRegistrationTransaction.updateManyAndReturn({
+      where: {
+        jobId,
+        status: "PROOF_COMPLETED",
+      },
       data: {
-        status: "SUBMITTED",
-        txHash,
-        submittedAt: new Date(),
+        status: "TX_PROCESSING",
+        processingStartedAt: new Date(),
       },
     });
+
+    if (updated.length === 0) {
+      return null;
+    }
+
+    return updated[0];
   },
 
   async markConfirmed(id: number) {

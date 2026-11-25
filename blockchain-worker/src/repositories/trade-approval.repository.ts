@@ -45,19 +45,23 @@ export const tradeApprovalTransactionRepository = {
     });
   },
 
-
-  async markSubmitted(
-    id: number,
-    txHash: string,
-  ) {
-    return prisma.tradeApprovalTransaction.update({
-      where: { id },
+  async claim(approvalJobId: string) {
+    const updated = await prisma.tradeApprovalTransaction.updateManyAndReturn({
+      where: {
+        approvalJobId,
+        status: "PROOF_COMPLETED",
+      },
       data: {
-        status: "SUBMITTED",
-        txHash,
-        submittedAt: new Date(),
+        status: "TX_PROCESSING",
+        processingStartedAt: new Date(),
       },
     });
+
+    if (updated.length === 0) {
+      return null;
+    }
+
+    return updated[0];
   },
 
   async markConfirmed(id: number) {

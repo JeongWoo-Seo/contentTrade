@@ -1,19 +1,10 @@
-import { prisma } from "../../lib/prisma.js";
-import { outboxRepository } from "../../repositories/outbox.repository.js";
 import { retryWithMaxAttempts } from "../common.service.js";
 import { withDbRetry } from "../../utils/retry.js";
-import {
-  simulateOnChain,
-  getPendingNonce,
-  estimateGas,
-  addGasMargin,
-  getEip1559Fee
-} from "../../blockchain/blockchain.service.js";
-import { contentTradeContract, wallet } from "../../blockchain/blockchian.js";
+import { simulateRegisterContent } from "../../blockchain/blockchain.service.js";
 import { isError } from "ethers";
-import { isRetryableRpcError, getErrorReason } from "../../utils/blockchain-error.js"
-import { type TransactionInput, Groth16Proof } from "../../blockchain/type.js";
 import { transactionRepository } from "../../repositories/transation.repository.js";
+import { contentRegistrationTransactionRepository } from "../../repositories/content-registration.repository.js";
+import { submitTransaction, buildTransaction } from "./common.sevice.js";
 
 /**
  * Content Registration Transaction 처리
@@ -64,11 +55,18 @@ export async function processContentRegistration(
     // ============================================================
     console.info(`[transaction-worker] operation=submitTransaction status=started jobId=${jobId}`);
     const submitted = await submitTransaction(transaction);
-    if (!submitted.success) {
+
+    if (submitted.status === "FAILED") {
       await failContentRegistrationWithRetry(
         job,
         submitted.reason,
       );
+
+      return;
+    }
+
+    if (submitted.status === "UNKNOWN") {
+      //recovery 에서 처리예정
 
       return;
     }
@@ -116,32 +114,11 @@ async function claimContentRegistrationJobWithRetry(
   console.info(`[transaction-worker] operation=claimContentRegistrationJob status=started jobId=${jobId}`);
 
   return withDbRetry(
-    () => claimContentRegistrationJob(jobId),
+    () => contentRegistrationTransactionRepository.claim(jobId),
     {
       operationName: `claimContentRegistrationJob:${jobId}`,
     },
   );
-}
-
-async function claimContentRegistrationJob(
-  jobId: string,
-) {
-  const updated = await prisma.contentRegistrationTransaction.updateManyAndReturn({
-    where: {
-      jobId,
-      status: "PROOF_COMPLETED",
-    },
-    data: {
-      status: "TX_PROCESSING",
-      processingStartedAt: new Date(),
-    },
-  });
-
-  if (updated.length === 0) {
-    return null;
-  }
-
-  return updated[0];
 }
 
 async function simulateContentRegistrationWithRetry(
@@ -154,14 +131,14 @@ async function simulateContentRegistrationWithRetry(
   console.info(`[transaction-worker] operation=simulateContentRegistration status=started jobId=${job.jobId}`);
 
   return retryWithMaxAttempts(
-    () => simulateContentRegistration(job),
+    () => simulateContentRegistrationJob(job),
     {
       operationName: `simulate content registration jobId=${job.jobId}`,
     },
   );
 }
 
-export async function simulateContentRegistration(
+export async function simulateContentRegistrationJob(
   job: {
     jobId: string;
     proof: string;
@@ -170,7 +147,7 @@ export async function simulateContentRegistration(
 ) {
 
   try {
-    await simulateOnChain(
+    await simulateRegisterContent(
       job.proof,
       job.publicSignals,
     );
@@ -211,122 +188,11 @@ async function buildContentRegistrationTransactioneWithRetry(
   console.info(`[transaction-worker] operation=buildContentRegistrationTransactione status=started jobId=${job.jobId}`);
 
   return retryWithMaxAttempts(
-    () => buildContentRegistrationTransaction(job),
+    () => buildTransaction(job, "registerContent"),
     {
       operationName: `build content registeration jobId=${job.jobId}`,
     },
   );
-}
-
-export async function buildContentRegistrationTransaction(
-  job: {
-    jobId: string;
-    proof: string;
-    publicSignals: string;
-  },
-): Promise<TransactionInput> {
-  const proof = JSON.parse(job.proof) as Groth16Proof;
-
-  let parsedPublicSignals: unknown = JSON.parse(job.publicSignals);
-
-  // 이중 직렬화된 경우 한 번 더 파싱
-  if (typeof parsedPublicSignals === "string") {
-    parsedPublicSignals = JSON.parse(parsedPublicSignals);
-  }
-
-  if (
-    !Array.isArray(parsedPublicSignals) ||
-    parsedPublicSignals.length !== 4 ||
-    !parsedPublicSignals.every(
-      (signal) => typeof signal === "string",
-    )
-  ) {
-    throw new Error(
-      `Invalid publicSignals for jobId=${job.jobId}`,
-    );
-  }
-
-  // 1. Nonce
-  const nonce = await getPendingNonce();
-
-  // 2. Solidity ABI에 맞게 증명 좌표 분리
-  const a = [
-    proof.pi_a[0],
-    proof.pi_a[1],
-  ];
-
-  // Solidity pairing 입력 규약에 맞춰 좌표 순서 변경
-  const b = [
-    [proof.pi_b[0][1], proof.pi_b[0][0]],
-    [proof.pi_b[1][1], proof.pi_b[1][0]],
-  ];
-
-  const c = [
-    proof.pi_c[0],
-    proof.pi_c[1],
-  ];
-
-  // 3. Calldata
-  const data = contentTradeContract.interface.encodeFunctionData(
-    "registerContent",
-    [a, b, c, parsedPublicSignals],
-  );
-
-  // 4. 가스 예상
-  const estimatedGas = await estimateGas({
-    to: contentTradeContract.target as string,
-    data,
-    value: 0n,
-  });
-
-  const gasLimit = addGasMargin(estimatedGas, 20);
-
-  // 5. Fee
-  const { maxFeePerGas, maxPriorityFeePerGas } =
-    await getEip1559Fee();
-
-  // 6. Transaction 조합
-  return {
-    to: contentTradeContract.target as string,
-    data,
-    nonce,
-    gasLimit,
-    maxFeePerGas,
-    maxPriorityFeePerGas,
-    value: 0n,
-  };
-}
-
-type SubmitTransactionResult =
-  | {
-    success: true;
-    txHash: string;
-    nonce: number;
-  }
-  | {
-    success: false;
-    reason: string;
-  };
-
-async function submitTransaction(
-  transaction: TransactionInput,
-): Promise<SubmitTransactionResult> {
-  try {
-    const txResponse = await wallet.sendTransaction(transaction);
-
-    return {
-      success: true,
-      txHash: txResponse.hash,
-      nonce: txResponse.nonce,
-    };
-  } catch (error: unknown) {
-    const reason = error instanceof Error ? error.message : String(error);
-
-    return {
-      success: false,
-      reason,
-    };
-  }
 }
 
 async function markContentRegistrationSubmittedWithRetry({
@@ -341,60 +207,13 @@ async function markContentRegistrationSubmittedWithRetry({
   console.info(`[transaction-worker] operation=markContentRegistrationSubmitted status=started jobId=${jobId}`);
   return withDbRetry(
     () =>
-      markContentRegistrationSubmitted({
+      transactionRepository.markContentRegistrationSubmitted({
         jobId,
         txHash,
         nonce,
       }),
     { operationName: `mark content registration SUBMITTED jobId=${jobId}` },
   );
-}
-
-
-async function markContentRegistrationSubmitted({
-  jobId,
-  txHash,
-  nonce,
-}: {
-  jobId: string;
-  txHash: string;
-  nonce: number;
-}) {
-  return await prisma.$transaction(async (tx) => {
-    const updated = await tx.contentRegistrationTransaction.updateMany({
-      where: {
-        jobId: jobId,
-        status: "TX_PROCESSING",
-      },
-      data: {
-        status: "SUBMITTED",
-        txHash,
-        nonce,
-        submittedAt: new Date(),
-      },
-    });
-
-    if (updated.count === 0) {
-      console.warn(
-        `[transaction-worker] failed to transition ` +
-        `PROCESSING → SUBMITTED, job may already be handled ` +
-        `jobId=${jobId}`,
-      );
-      return
-    }
-
-    const job = await outboxRepository.create(tx, {
-      jobId: jobId,
-      jobType: "CONTENT_REGISTRATION",
-      eventType: "RECEIPT_CHECK_REQUESTED",
-    });
-
-    if (!job) {
-      throw new Error(`Content registration transaction disappeared: jobId=${jobId}`);
-    }
-
-    return job;
-  });
 }
 
 async function failContentRegistrationWithRetry(
@@ -406,13 +225,9 @@ async function failContentRegistrationWithRetry(
   reason: string,
 ) {
   return withDbRetry(() => transactionRepository.failContentRegistration(
-        {
-          id: job.id,
-          jobId: job.jobId,
-          registrationId: job.registrationId,
-        },
-        reason,
-      ), {
+    job,
+    reason
+  ), {
     operationName: `fail content registration jobId=${job.jobId}`,
   });
 }

@@ -41,13 +41,15 @@ export const transactionRepository = {
             jobId: string;
             registrationId: number;
         },
-        failureReason: string,
+        failureReason: string
     ): Promise<boolean> {
         return prisma.$transaction(async (tx) => {
             const updated = await tx.contentRegistrationTransaction.updateMany({
                 where: {
                     id: job.id,
-                    status: "SUBMITTED",
+                    status: {
+                        in: ["TX_PROCESSING", "SUBMITTED"],
+                    },
                 },
                 data: {
                     status: "FAILED",
@@ -92,7 +94,9 @@ export const transactionRepository = {
             const updated = await tx.tradeApprovalTransaction.updateMany({
                 where: {
                     id: job.id,
-                    status: "SUBMITTED",
+                    status: {
+                        in: ["TX_PROCESSING", "SUBMITTED"],
+                    },
                 },
                 data: {
                     status: "FAILED",
@@ -177,6 +181,68 @@ export const transactionRepository = {
                 jobId: job.approvalJobId!,
                 jobType: "TRADE_APPROVAL",
                 eventType: "TRANSACTION_COMPLETED",
+            });
+
+            return true;
+        });
+    },
+
+    async markContentRegistrationSubmitted(
+        input: { jobId: string; txHash: string; nonce: number },
+    ): Promise<boolean> {
+        return prisma.$transaction(async (tx) => {
+            const updated = await tx.contentRegistrationTransaction.updateMany({
+                where: {
+                    jobId: input.jobId,
+                    status: "TX_PROCESSING",
+                },
+                data: {
+                    status: "SUBMITTED",
+                    txHash: input.txHash,
+                    nonce: input.nonce,
+                    submittedAt: new Date(),
+                },
+            });
+
+            if (updated.count === 0) {
+                return false;
+            }
+
+            await outboxRepository.create(tx, {
+                jobId: input.jobId,
+                jobType: "CONTENT_REGISTRATION",
+                eventType: "RECEIPT_CHECK_REQUESTED",
+            });
+
+            return true;
+        });
+    },
+
+    async markTradeApprovalSubmitted(
+        input: { jobId: string; txHash: string; nonce: number },
+    ): Promise<boolean> {
+        return prisma.$transaction(async (tx) => {
+            const updated = await tx.tradeApprovalTransaction.updateMany({
+                where: {
+                    approvalJobId: input.jobId,
+                    status: "TX_PROCESSING",
+                },
+                data: {
+                    status: "SUBMITTED",
+                    txHash: input.txHash,
+                    nonce: input.nonce,
+                    submittedAt: new Date(),
+                },
+            });
+
+            if (updated.count === 0) {
+                return false;
+            }
+
+            await outboxRepository.create(tx, {
+                jobId: input.jobId,
+                jobType: "TRADE_APPROVAL",
+                eventType: "RECEIPT_CHECK_REQUESTED",
             });
 
             return true;

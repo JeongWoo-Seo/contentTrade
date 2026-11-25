@@ -1,29 +1,17 @@
-import { prisma } from "../../lib/prisma.js";
-import { outboxRepository } from "../../repositories/outbox.repository.js";
 import { retryBase } from "../common.service.js";
-import {
-    simulateTradeApproval as simulateOnChain,
-    signTransaction,
-    broadcastTransaction,
-    getTransaction,
-    getPendingNonce,
-    estimateGas,
-    addGasMargin,
-    getEip1559Fee
-} from "../../blockchain/blockchain.service.js";
+import { simulateTradeApproval } from "../../blockchain/blockchain.service.js";
 import { type TransactionInput } from "../../blockchain/type.js";
-import { sleep } from "../../utils/sleep.js";
-import { contentTradeContract } from "../../blockchain/blockchian.js";
 import { isError } from "ethers";
-import { isRetryableRpcError, getErrorReason } from "../../utils/blockchain-error.js";
 import { transactionRepository } from "../../repositories/transation.repository.js";
+import { tradeApprovalTransactionRepository } from "../../repositories/trade-approval.repository.js";
+import { submitTransaction, buildTransaction } from "./common.sevice.js";
 
 /**
  * Trade Approval Transaction 처리
  *
  * 흐름:
  *
- * 1. PENDING → PROCESSING
+ * 1. PROOF_COMPLETED → TX_PROCESSING
  * 2. TX Simulation
  * 3. TX 생성
  * 4. TX 전송
@@ -32,11 +20,11 @@ import { transactionRepository } from "../../repositories/transation.repository.
  *
  * 확정적인 실패:
  *
- * PROCESSING → FAILED
+ * TX_PROCESSING → FAILED
  *
  * TX 전송 성공:
  *
- * PROCESSING → SUBMITTED
+ * TX_PROCESSING → SUBMITTED
  * → RECEIPT_CHECK_REQUESTED
  */
 export async function processTradeApproval(
@@ -55,7 +43,7 @@ export async function processTradeApproval(
     // proof가 아직 생성되지 않은 stub은 처리하지 않는다.
     if (!job.proof || !job.publicSignals) {
         console.warn(
-            `[blockchain-worker] trade approval job has no proof yet: ` +
+            `[transaction-worker] trade approval job has no proof yet: ` +
             `jobId=${job.approvalJobId!}`,
         );
         return;
@@ -92,14 +80,19 @@ export async function processTradeApproval(
         // ============================================================
         // 4. TX 전송
         // ============================================================
-
         const submitted = await submitTransaction(transaction);
 
-        if (!submitted.success) {
+        if (submitted.status === "FAILED") {
             await failTradeApprovalJobWithRetry(
                 job,
                 submitted.reason,
             );
+
+            return;
+        }
+
+        if (submitted.status === "UNKNOWN") {
+            //recovery 에서 처리예정
 
             return;
         }
@@ -126,14 +119,14 @@ export async function processTradeApproval(
         }
 
         console.log(
-            `[blockchain-worker] trade approval SUBMITTED ` +
+            `[transaction-worker] trade approval SUBMITTED ` +
             `jobId=${job.approvalJobId!} ` +
             `txHash=${submitted.txHash} ` +
             `nonce=${submitted.nonce}`,
         );
     } catch (error) {
         console.error(
-            `[blockchain-worker] trade approval processing error ` +
+            `[transaction-worker] trade approval processing error ` +
             `jobId=${job.approvalJobId!}:`,
             error,
         );
@@ -150,44 +143,8 @@ export async function processTradeApproval(
 async function claimTradeApprovalJobWithRetry(
     jobId: string,
 ) {
-    return retryBase(() => claimTradeApprovalJob(jobId), {
+    return retryBase(() => tradeApprovalTransactionRepository.claim(jobId), {
         operationName: `claim trade approval jobId=${jobId}`,
-    });
-}
-
-async function claimTradeApprovalJob(
-    jobId: string,
-) {
-    return prisma.$transaction(async (tx) => {
-        const updated = await tx.tradeApprovalTransaction.updateMany({
-            where: {
-                approvalJobId: jobId,
-                status: "PROOF_COMPLETED",
-            },
-            data: {
-                status: "TX_PROCESSING",
-                processingStartedAt: new Date(),
-            },
-        });
-
-        if (updated.count === 0) {
-            return null;
-        }
-
-        const job = await tx.tradeApprovalTransaction.findUnique({
-            where: {
-                approvalJobId: jobId,
-            },
-        });
-
-        if (!job) {
-            throw new Error(
-                `Trade approval transaction disappeared: ` +
-                `jobId=${jobId}`,
-            );
-        }
-
-        return job;
     });
 }
 
@@ -204,14 +161,14 @@ async function simulateTradeApprovalWithRetry(
     },
 ) {
     return retryBase(
-        () => simulateTradeApproval(job),
+        () => simulateTradeApprovalJob(job),
         {
             operationName: `simulate trade approval jobId=${job.jobId}`,
         },
     );
 }
 
-export async function simulateTradeApproval(
+export async function simulateTradeApprovalJob(
     job: {
         jobId: string;
         proof: string;
@@ -219,7 +176,7 @@ export async function simulateTradeApproval(
     },
 ) {
     try {
-        await simulateOnChain(
+        await simulateTradeApproval(
             job.proof,
             job.publicSignals,
         );
@@ -264,148 +221,12 @@ async function buildTradeApprovalTransactionWithRetry(
     },
 ): Promise<TransactionInput> {
     return retryBase(
-        () => buildTradeApprovalTransaction(job),
+        () => buildTransaction(job, "approveTrade"),
         {
             operationName: `build trade approval jobId=${job.jobId}`,
         },
     );
 }
-
-export async function buildTradeApprovalTransaction(
-    job: {
-        jobId: string;
-        proof: string;
-        publicSignals: string;
-    },
-): Promise<TransactionInput> {
-    // ============================================================
-    // 1. Nonce
-    // ============================================================
-
-    const nonce = await getPendingNonce();
-
-    // ============================================================
-    // 2. Calldata
-    // ============================================================
-    const data = contentTradeContract.interface.encodeFunctionData(
-        "approveTrade",
-        [
-            job.proof,
-            job.publicSignals,
-        ],
-    );
-
-    // ============================================================
-    // 3. Gas 예상
-    // ============================================================
-
-    const estimatedGas = await estimateGas({
-        to: contentTradeContract.target as string,
-        data,
-        value: 0n,
-    });
-
-    const gasLimit = addGasMargin(estimatedGas, 20);
-
-    // ============================================================
-    // 4. Fee
-    // ============================================================
-
-    const {
-        maxFeePerGas,
-        maxPriorityFeePerGas,
-    } = await getEip1559Fee();
-
-    // ============================================================
-    // 5. Transaction 조합
-    // ============================================================
-
-    return {
-        to: contentTradeContract.target as string,
-        data,
-        nonce,
-        gasLimit,
-        maxFeePerGas,
-        maxPriorityFeePerGas,
-        value: 0n,
-    };
-}
-
-
-// ============================================================
-// 4. TX 전송
-// ============================================================
-
-type SubmitTransactionResult =
-    | {
-        success: true;
-        txHash: string;
-        nonce: number;
-    }
-    | {
-        success: false;
-        reason: string;
-    };
-
-async function submitTransaction(
-    transaction: TransactionInput,
-): Promise<SubmitTransactionResult> {
-    // ============================================================
-    // TX 서명
-    // ============================================================
-
-    const { signedTx, txHash } = await signTransaction(transaction);
-
-    // ============================================================
-    // TX 전송
-    // ============================================================
-
-    while (true) {
-        try {
-            await broadcastTransaction(signedTx);
-        } catch (error) {
-            if (isRetryableRpcError(error)) {
-                await sleep(1_000);
-                continue;
-            }
-
-            return {
-                success: false,
-                reason: getErrorReason(error),
-            };
-        }
-
-        // ============================================================
-        // TX 존재 확인
-        // ============================================================
-
-        try {
-            const tx =
-                await getTransaction(txHash);
-
-            if (tx) {
-                return {
-                    success: true,
-                    txHash,
-                    nonce: transaction.nonce,
-                };
-            }
-        } catch (error) {
-            if (isRetryableRpcError(error)) {
-                await sleep(1_000);
-                continue;
-            }
-
-            return {
-                success: false,
-                reason: getErrorReason(error),
-            };
-        }
-
-        await sleep(1_000);
-    }
-}
-
 
 // ============================================================
 // 6. SUBMITTED 저장
@@ -420,65 +241,14 @@ async function markTradeApprovalSubmittedWithRetry({
     txHash: string;
     nonce: number;
 }) {
-    return retryBase(
-        () =>
-            markTradeApprovalSubmitted({
+    return retryBase(() =>
+            transactionRepository.markTradeApprovalSubmitted({
                 jobId,
                 txHash,
                 nonce,
             }),
         { operationName: `mark trade approval SUBMITTED jobId=${jobId}` },
     );
-}
-
-async function markTradeApprovalSubmitted({
-    jobId,
-    txHash,
-    nonce,
-}: {
-    jobId: string;
-    txHash: string;
-    nonce: number;
-}) {
-    return prisma.$transaction(async (tx) => {
-        const updated = await tx.tradeApprovalTransaction.updateMany({
-            where: {
-                approvalJobId: jobId,
-                status: "TX_PROCESSING",
-            },
-            data: {
-                status: "SUBMITTED",
-                txHash,
-                nonce,
-                submittedAt: new Date(),
-            },
-        });
-
-        if (updated.count === 0) {
-            console.warn(
-                `[blockchain-worker] failed to transition ` +
-                `TX_PROCESSING → SUBMITTED, job may already be handled ` +
-                `jobId=${jobId}`,
-            );
-
-            return;
-        }
-
-        const outboxJob = await outboxRepository.create(tx, {
-            jobId,
-            jobType: "TRADE_APPROVAL",
-            eventType: "RECEIPT_CHECK_REQUESTED",
-        });
-
-        if (!outboxJob) {
-            throw new Error(
-                `Trade approval transaction disappeared: ` +
-                `jobId=${jobId}`,
-            );
-        }
-
-        return outboxJob;
-    });
 }
 
 
@@ -494,7 +264,7 @@ async function failTradeApprovalJobWithRetry(
     },
     reason: string,
 ) {
-    return retryBase(() => transactionRepository.failTradeApproval(job,reason), {
+    return retryBase(() => transactionRepository.failTradeApproval(job, reason), {
         operationName: `fail trade approval jobId=${job.approvalJobId!}`,
     });
 }
