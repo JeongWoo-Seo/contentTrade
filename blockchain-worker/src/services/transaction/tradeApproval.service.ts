@@ -162,10 +162,10 @@ async function claimTradeApprovalJob(
         const updated = await tx.tradeApprovalTransaction.updateMany({
             where: {
                 approvalJobId: jobId,
-                status: "PENDING",
+                status: "PROOF_COMPLETED",
             },
             data: {
-                status: "PROCESSING",
+                status: "TX_PROCESSING",
                 processingStartedAt: new Date(),
             },
         });
@@ -236,7 +236,7 @@ export async function simulateTradeApproval(
                 "Contract execution reverted";
 
             console.error(
-                `[blockchain-worker] trade approval simulation reverted ` +
+                `[transation-worker] trade approval simulation reverted ` +
                 `jobId=${job.jobId} reason=${reason}`,
             );
 
@@ -444,7 +444,7 @@ async function markTradeApprovalSubmitted({
         const updated = await tx.tradeApprovalTransaction.updateMany({
             where: {
                 approvalJobId: jobId,
-                status: "PROCESSING",
+                status: "TX_PROCESSING",
             },
             data: {
                 status: "SUBMITTED",
@@ -457,7 +457,7 @@ async function markTradeApprovalSubmitted({
         if (updated.count === 0) {
             console.warn(
                 `[blockchain-worker] failed to transition ` +
-                `PROCESSING → SUBMITTED, job may already be handled ` +
+                `TX_PROCESSING → SUBMITTED, job may already be handled ` +
                 `jobId=${jobId}`,
             );
 

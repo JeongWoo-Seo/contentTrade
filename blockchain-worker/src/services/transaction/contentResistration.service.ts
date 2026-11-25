@@ -129,10 +129,10 @@ async function claimContentRegistrationJob(
   const updated = await prisma.contentRegistrationTransaction.updateManyAndReturn({
     where: {
       jobId,
-      status: "PENDING",
+      status: "PROOF_COMPLETED",
     },
     data: {
-      status: "PROCESSING",
+      status: "TX_PROCESSING",
       processingStartedAt: new Date(),
     },
   });
@@ -364,7 +364,7 @@ async function markContentRegistrationSubmitted({
     const updated = await tx.contentRegistrationTransaction.updateMany({
       where: {
         jobId: jobId,
-        status: "PROCESSING",
+        status: "TX_PROCESSING",
       },
       data: {
         status: "SUBMITTED",

@@ -295,21 +295,26 @@ export async function checkPurchaseReceipt(
 
   // 6. 필요한 Trade 정보 추출
   const tradeData = {
-    cmSvr: publicSignals[0].toString(),
-    cmAuth: publicSignals[1].toString(),
+    cm_svr: publicSignals[0].toString(),
+    cm_auth: publicSignals[1].toString(),
 
     c0: [
       publicSignals[6].toString(),
       publicSignals[7].toString(),
     ] as [string, string],
 
-    c1: [
-      publicSignals[8].toString(),
-      publicSignals[9].toString(),
+    c1_auth: publicSignals[8].toString(),
+    c1_svr: publicSignals[9].toString(),
+
+    c2: [
       publicSignals[10].toString(),
       publicSignals[11].toString(),
       publicSignals[12].toString(),
-    ] as [string, string, string, string, string],
+      publicSignals[13].toString(),
+      publicSignals[14].toString(),
+      publicSignals[15].toString(),
+      publicSignals[16].toString()
+    ] as [string, string, string, string, string, string, string],
   };
 
   // 7. 모든 검증 통과

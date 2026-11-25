@@ -52,10 +52,12 @@ export type PurchaseReceiptCheckResult =
     txHash: string;
     reason: null;
     tradeData: {
-      cmSvr: string;
-      cmAuth: string;
+      cm_svr: string;
+      cm_auth: string;
       c0: [string, string];
-      c1: [string, string, string, string, string];
+      c1_auth: string,
+      c1_svr: string,
+      c2: [string, string, string, string, string, string, string];
     };
   }
   | {

@@ -12,7 +12,8 @@ datasource db {
 
 enum TransactionJobStatus {
   PENDING
-  PROCESSING
+  PROOF_COMPLETED   // ZK Proof 생성 완료
+  TX_PROCESSING     // 트랜잭션 생성 중
   SUBMITTED
   CONFIRMED
   FAILED
@@ -107,7 +108,7 @@ model TradeApprovalTransaction {
   // 거래 승인 작업 ID (approval jobId, proof 생성 후 설정)
   approvalJobId String? @unique @map("approval_job_id") @db.VarChar(100)
   // 구매 ID
-  purchaseId Int @map("purchase_id")
+  purchaseId Int @unique @map("purchase_id")
   // 구매 검증에서 추출한 tradeData (승인 작업에 필요한 정보, JSON)
   tradeData String @map("trade_data") @db.Text
   // ZK Proof (proof 생성 전에는 null)
@@ -125,7 +126,8 @@ model TradeApprovalTransaction {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  @@index([verificationJobId])
+  @@index([approvalJobId])
+  @@index([purchaseId])
   @@index([status])
   @@index([createdAt])
   @@index([status, createdAt])
