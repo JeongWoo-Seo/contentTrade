@@ -1,7 +1,7 @@
 import { Kafka, type Consumer } from "kafkajs";
 import { randomUUID } from "node:crypto";
 import { env } from "../config/env.js";
-import type { JobFailedMessage, AccountRegistrationResultMessage, AccountResultMessage, PurchaseResultMessage } from "./types.js";
+import type { JobResultMessage, AccountRegistrationResultMessage, AccountResultMessage, PurchaseResultMessage } from "./types.js";
 import { novelService } from "../services/novel.service.js";
 import { outboxRepository } from "../repositories/outbox.repository.js";
 import { userRepository } from "../repositories/user.repository.js";
@@ -17,11 +17,11 @@ const consumer: Consumer = kafka.consumer({
     groupId: env.kafkaGroupId,
 });
 
-export async function connectProofFailedConsumer(): Promise<void> {
+export async function connectJobResultConsumer(): Promise<void> {
     await consumer.connect();
 
     await consumer.subscribe({
-        topic: env.kafkaJobFailedTopic,
+        topic: env.kafkaMarketJobResultTopic,
         fromBeginning: false,
     });
 
@@ -34,11 +34,11 @@ export async function connectProofFailedConsumer(): Promise<void> {
             try {
                 const data = JSON.parse(
                     message.value.toString()
-                ) as JobFailedMessage;
+                ) as JobResultMessage;
 
-                await handleProofFailed(data);
+                await handleJobResult(data);
             } catch (error) {
-                console.error("[market-server] failed to process proof_failed", error);
+                console.error("[market-server] failed to process job result", error);
 
                 // 오류 발생시 kafka message는 commit 되지 않고 메시지를 재처리하도록 함
                 throw error;
@@ -46,30 +46,65 @@ export async function connectProofFailedConsumer(): Promise<void> {
         },
     });
 
-    console.log("[market-server] Kafka PROOF_FAILED consumer connected");
+    console.log("[market-server] Kafka JOB_RESULT consumer connected");
 }
 
-export async function disconnectProofFailedConsumer(): Promise<void> {
+export async function disconnectJobResultConsumer(): Promise<void> {
     await consumer.disconnect();
 }
 
-async function handleProofFailed(
-    message: JobFailedMessage
+async function handleJobResult(
+    message: JobResultMessage
 ): Promise<void> {
-
     if (message.jobType === "CONTENT_REGISTRATION") {
-        console.log(
-            `[market-server] proof failed ` +
-            `registrationId=${message.referenceId}` +
-            `jobId=${message.jobId}, ` +
-            `failedStage=${message.failedStage}, `
+        if (message.eventType === "JOB_CONFIRMED") {
+            console.log(`[market-server] ignore CONTENT_REGISTRATION JOB_CONFIRMED jobId=${message.jobId}`);
+            return;
+        }
+
+        if (message.eventType === "TRANSACTION_FAILED" || message.eventType === "PROOF_FAILED") {
+            await novelService.markContentRegistrationFailed({
+                registrationId: message.referenceId,
+                reason: message.failureReason ?? "",
+            });
+            return;
+        }
+
+        console.error(
+            `[market-server] unknown eventType for CONTENT_REGISTRATION: ` +
+            `eventType=${message.eventType} jobId=${message.jobId}`,
         );
-        await novelService.failedRegistration({ registrationId: message.referenceId, reason: message.reason })
+        return;
     }
-    //
-    // if (message.proofType === "TRADE_APPROVAL") {
-    //   await buyHistoryService.markFailed(...);
-    // }
+
+    if (message.jobType === "TRADE_APPROVAL") {
+        if (message.eventType === "JOB_CONFIRMED") {
+            await novelService.markTradeApprovalConfirmed({
+                purchaseId: message.referenceId,
+                txHash: message.txHash ?? "",
+            });
+            return;
+        }
+
+        if (message.eventType === "TRANSACTION_FAILED" || message.eventType === "PROOF_FAILED") {
+            await novelService.markTradeApprovalFailed({
+                purchaseId: message.referenceId,
+                reason: message.failureReason ?? "",
+            });
+            return;
+        }
+
+        console.error(
+            `[market-server] unknown eventType for TRADE_APPROVAL: ` +
+            `eventType=${message.eventType} jobId=${message.jobId}`,
+        );
+        return;
+    }
+
+    // 알 수 없는 jobType은 처리하지 않고 오류 로그만 남긴다.
+    console.error(
+        `[market-server] unknown jobType: jobType=${message.jobType} eventType=${message.eventType} jobId=${message.jobId}`,
+    );
 }
 
 // ============================================================
@@ -77,7 +112,7 @@ async function handleProofFailed(
 // ============================================================
 
 // blockchain-worker가 발행하는 가입 확인 결과를 소비해 회원 상태를 전이한다.
-// job_failed와는 별도 group으로, 결과 토픽을 전용으로 소비한다.
+// market_job_result와는 별도 group으로, 결과 토픽을 전용으로 소비한다.
 const accountResultConsumer: Consumer = kafka.consumer({
     groupId: `${env.kafkaGroupId}-account-result`,
 });

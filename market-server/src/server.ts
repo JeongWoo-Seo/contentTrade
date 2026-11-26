@@ -4,7 +4,7 @@ import app from "./app.js";
 import { prisma } from "./lib/prisma.js";
 import { startProducer, disconnectProducer, ensureTopics } from "./kafka/producer.js";
 import { env } from "./config/env.js";
-import { connectProofFailedConsumer, disconnectProofFailedConsumer, connectAccountResultConsumer, disconnectAccountResultConsumer } from "./kafka/consumer.js";
+import { connectJobResultConsumer, disconnectJobResultConsumer, connectAccountResultConsumer, disconnectAccountResultConsumer } from "./kafka/consumer.js";
 import { startGrpcServer } from "./grpc/grpc.server.js";
 import { OutboxWorker } from "./workers/outbox.worker.js";
 import { contractService } from "./services/contract.service.js";
@@ -25,12 +25,12 @@ async function startServer() {
     // Kafka topic 사전 생성 (producer/consumer가 사용하기 전에 완료)
     await ensureTopics([
       { topic: env.kafkaProofRequestedTopic, numPartitions: env.kafkaProofRequestedPartitions },
-      { topic: env.kafkaJobFailedTopic, numPartitions: env.kafkaJobFailedPartitions },
+      { topic: env.kafkaMarketJobResultTopic, numPartitions: env.kafkaMarketJobResultPartitions },
       { topic: env.kafkaTxReceiptResultTopic, numPartitions: env.kafkaTxreceiptResultPartitions },
     ]);
 
     // kafka consumer (PROOF_FAILED 처리)
-    connectProofFailedConsumer().catch((error) => {
+    connectJobResultConsumer().catch((error) => {
       console.error("Kafka consumer failed:", error);
       process.exit(1);
     });
@@ -66,7 +66,7 @@ async function startServer() {
       try {
         outboxWorker.stop();
         await disconnectProducer();
-        await disconnectProofFailedConsumer();
+        await disconnectJobResultConsumer();
         await disconnectAccountResultConsumer();
         await prisma.$disconnect();
 

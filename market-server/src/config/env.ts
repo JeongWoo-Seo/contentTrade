@@ -6,11 +6,11 @@ export const env = {
   kafkaGroupId: process.env.KAFKA_GROUP_ID ?? "market-server",
   kafkaServerIdPrefix: process.env.KAFKA_CLIENT_ID_PREFIX ?? "market-server",
   kafkaProofRequestedTopic: process.env.KAFKA_PROOF_REQUESTED_TOPIC ?? "proof_requested",
-  kafkaJobFailedTopic: process.env.KAFKA_JOB_FAILED_TOPIC ?? "job_failed",
+  kafkaMarketJobResultTopic: process.env.KAFKA_JOB_RESULT_TOPIC ?? "market_job_result",
   kafkaReceiptTopic: process.env.KAFKA_RECEIPT_TOPIC ?? "blockchain_receipt",
   kafkaTxReceiptResultTopic: process.env.KAFKA_TX_RECEIPT_RESULT_TOPIC ?? "tx_receipt_result",
   kafkaProofRequestedPartitions: Number(process.env.KAFKA_PROOF_REQUESTED_PARTITIONS) || 1,
-  kafkaJobFailedPartitions: Number(process.env.KAFKA_JOB_FAILED_PARTITIONS) || 1,
+  kafkaMarketJobResultPartitions: Number(process.env.KAFKA_JOB_RESULT_PARTITIONS) || 1,
   kafkaTxreceiptResultPartitions: Number(process.env.KAFKA_TX_RECEIPT_RESULT_PARTITIONS) || 1,
 
   marketGrpcHost: process.env.MARKET_GRPC_HOST ?? "localhost:50051",

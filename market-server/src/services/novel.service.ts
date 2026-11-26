@@ -86,17 +86,37 @@ export const novelService = {
     };
   },
 
-  async failedRegistration({
+  async markContentRegistrationFailed({
     registrationId,
     reason,
   }: {
     registrationId: number,
     reason: string
   }) {
-    return contentRegistrationRepository.failedRegistration({
+    return contentRegistrationRepository.markFailed({
       registrationId,
       reason
     });
+  },
+
+  async markTradeApprovalFailed({
+    purchaseId,
+    reason,
+  }: {
+    purchaseId: number,
+    reason: string
+  }) {
+    return buyHistoryRepository.markTradeApprovalFailed(purchaseId, reason);
+  },
+
+  async markTradeApprovalConfirmed({
+    purchaseId,
+    txHash,
+  }: {
+    purchaseId: number,
+    txHash: string
+  }) {
+    return buyHistoryRepository.markTradeApprovalConfirmed(purchaseId, txHash);
   },
 
   async completeRegistration({

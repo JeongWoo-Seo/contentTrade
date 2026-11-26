@@ -179,7 +179,7 @@ export const contentRegistrationRepository = {
     });
   },
 
-  async failedRegistration({
+  async markFailed({
     registrationId,
     reason,
   }: {
@@ -188,7 +188,7 @@ export const contentRegistrationRepository = {
   }
   ) {
     return prisma.$transaction(async (tx) => {
-      //registration row lock
+      //row lock
       await tx.$queryRaw(
         Prisma.sql`
         SELECT id

@@ -63,41 +63,28 @@ export type AccountResultMessage =
   | PurchaseResultMessage;
 
 // ============================================================
-// Job Failed
+// Job Result (blockchain-worker/proof-worker → market-server)
 // ============================================================
 
-export type FailedStage =
-  | "PROOF"
-  | "BLOCKCHAIN";
+export type JobType =
+  | "CONTENT_REGISTRATION"
+  | "TRADE_APPROVAL";
 
+export type EventType =
+  | "TRANSACTION_FAILED"
+  | "PROOF_FAILED"
+  | "JOB_CONFIRMED";
 
-export interface BaseJobFailedMessage
-  extends BaseMessage {
-  failedStage: FailedStage;
-  reason: string;
+export interface JobResultMessage {
+  jobId: string;
+  jobType: JobType;
+  eventType: EventType;
   referenceId: number;
+  // TRANSACTION_FAILED | PROOF_FAILED
+  failureReason?: string;
+  // JOB_CONFIRMED
+  txHash?: string;
 }
-
-
-export interface RegistrationJobFailedMessage
-  extends BaseJobFailedMessage {
-  jobType: "CONTENT_REGISTRATION";
-}
-
-
-export interface TradeJobFailedMessage
-  extends BaseJobFailedMessage {
-  jobType: "TRADE_APPROVAL";
-}
-  
-
-// ============================================================
-// Market Kafka Message
-// ============================================================
-
-export type JobFailedMessage =
-  | RegistrationJobFailedMessage
-  | TradeJobFailedMessage;
 
 export type ProofRequestedMessage =
   | RegistrationProofRequestedMessage
@@ -106,4 +93,4 @@ export type ProofRequestedMessage =
 export type MarketKafkaMessage =
   | ProofRequestedMessage
   | AccountRegistrationMessage
-  | JobFailedMessage;
+  | JobResultMessage;

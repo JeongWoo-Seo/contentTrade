@@ -106,4 +106,38 @@ export const buyHistoryRepository = {
       return true;
     });
   },
+
+  /**
+   * 거래 승인 성공 처리. APPROVING → APPROVED로 전이하며 txHash를 저장한다.
+   * APPROVING에서만 전이하므로 중복 결과 메시지에도 멱등하다.
+   */
+  async markTradeApprovalConfirmed(purchaseId: number, txHash: string) {
+    const updated = await prisma.buyHistory.updateManyAndReturn({
+      where: { id: purchaseId, status: "APPROVING" },
+      data: { status: "APPROVED", txHash },
+    });
+
+    if (updated.length === 0) {
+      return null;
+    }
+
+    return updated[0];
+  },
+
+  /**
+   * 거래 승인 실패 처리. APPROVING → REJECTED로 전이하며 rejectionReason을 저장한다.
+   * APPROVING에서만 전이하므로 중복 결과 메시지에도 멱등하다.
+   */
+  async markTradeApprovalFailed(purchaseId: number, reason: string) {
+    const updated = await prisma.buyHistory.updateManyAndReturn({
+      where: { id: purchaseId, status: "APPROVING" },
+      data: { status: "REJECTED", rejectionReason: reason },
+    });
+
+    if (updated.length === 0) {
+      return null;
+    }
+
+    return updated[0];
+  },
 };
