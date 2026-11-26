@@ -1,13 +1,14 @@
 import { outboxRepository } from "../repositories/outbox.repository.js";
-import { sendMessage, sendBlockchainFailed, sendAccountRegistrationResult, sendAccountRegistrationRetry, sendPurchaseVerificationRetry, sendPurchaseVerificationResult } from "../kafka/producer.js";
+import { sendMessage, sendJobResult, sendAccountRegistrationResult, sendAccountRegistrationRetry, sendPurchaseVerificationRetry, sendPurchaseVerificationResult } from "../kafka/producer.js";
 import { topicForEventType } from "../kafka/topics.js";
 import type { TransactionOutbox } from "@prisma/client";
-import type { JobFailedMessage, AccountResultMessage, AccountRegistrationRequestMessage, PurchaseRequestMessage, PurchaseResultMessage } from "../kafka/types.js";
+import type { JobResultMessage, AccountResultMessage, AccountRegistrationRequestMessage, PurchaseRequestMessage, PurchaseResultMessage } from "../kafka/types.js";
 import { withDbRetry } from "../utils/retry.js";
 import { transactionRepository } from "../repositories/transation.repository.js";
 import { accountRegistrationRepository } from "../repositories/account-registration.repository.js";
 import { jobFailureRepository } from "../repositories/jobFailure.repository.js";
 import { purchaseVerificationRepository } from "../repositories/purchase-verification.repository.js";
+import { tradeApprovalTransactionRepository } from "../repositories/trade-approval.repository.js";
 
 export async function publishNextPendingOutbox(): Promise<void> {
   const outbox = await outboxRepository.findNextPending();
@@ -71,6 +72,16 @@ async function processOutbox(
           await processProofFailed(outbox);
           return;
 
+        case "TRANSACTION_COMPLETED":
+          // TRADE_APPROVAL 성공은 Kafka(JOB_CONFIRMED)로, CONTENT_REGISTRATION은 기존 gRPC로 전달.
+          if (outbox.jobType === "TRADE_APPROVAL") {
+            await processTradeApprovalConfirmed(outbox);
+          } else {
+            await processNormalEvent(outbox);//CONTENT_REGISTRATION은는 result worker에서 grpc를 통해 market에 confirm된 결과를 전달
+          }
+          return;
+
+        //다음 작업 처리 worker에 전달
         default:
           await processNormalEvent(outbox);
           return;
@@ -292,20 +303,30 @@ async function processTransactionFailed(
   outbox: TransactionOutbox,
 ): Promise<void> {
   // Kafka 전송
-  await publishFailure(outbox);
+  await publishJobResult(outbox);
 
   // Kafka 전송 성공 후 DB 작업 (트랜잭션 삭제 + outbox PUBLISHED)
-  await markTransactionFailedProcessedWithRetry(outbox);
+  await markTransactionProcessedWithRetry(outbox);
 }
 
 async function processProofFailed(
   outbox: TransactionOutbox,
 ): Promise<void> {
   // 1. 실패 메시지 Kafka 전송
-  await publishFailure(outbox);
+  await publishJobResult(outbox);
 
   // 2. outbox published 처리
   await markOutboxPublishedWithRetry(outbox.id);
+}
+
+async function processTradeApprovalConfirmed(
+  outbox: TransactionOutbox,
+): Promise<void> {
+  // 1. 성공(JOB_CONFIRMED) 메시지 Kafka 전송
+  await publishTradeApprovalConfirmed(outbox);
+
+  // 2. Kafka 전송 성공 후 DB 작업 (트랜잭션 삭제 + outbox PUBLISHED)
+  await markTransactionProcessedWithRetry(outbox);
 }
 
 async function processNormalEvent(
@@ -318,22 +339,43 @@ async function processNormalEvent(
   await markOutboxPublishedWithRetry(outbox.id);
 }
 
-async function publishFailure(
+async function publishJobResult(
   outbox: TransactionOutbox,
 ): Promise<void> {
-  const message = await buildJobFailedMessage(outbox);
+  const message = await buildJobResultMessage(outbox);
   try {
-    await sendBlockchainFailed(message);
+    await sendJobResult(message);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
 
     console.error(
       `[outbox-worker] ` +
-      `failure message publish failed ` +
+      `job result message publish failed ` +
       `outboxId=${outbox.id} ` +
       `jobId=${outbox.jobId} ` +
       `eventType=${outbox.eventType} ` +
       `jobType=${outbox.jobType} ` +
+      `reason=${reason}`,
+    );
+
+    throw error;
+  }
+}
+
+async function publishTradeApprovalConfirmed(
+  outbox: TransactionOutbox,
+): Promise<void> {
+  const message = await buildTradeApprovalConfirmedMessage(outbox);
+  try {
+    await sendJobResult(message);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+
+    console.error(
+      `[outbox-worker] ` +
+      `trade approval confirmed message publish failed ` +
+      `outboxId=${outbox.id} ` +
+      `jobId=${outbox.jobId} ` +
       `reason=${reason}`,
     );
 
@@ -371,13 +413,13 @@ async function publishToNextWorker(
   }
 }
 
-async function markTransactionFailedProcessedWithRetry(
+async function markTransactionProcessedWithRetry(
   outbox: TransactionOutbox,
 ): Promise<void> {
   await withDbRetry(
-    () => transactionRepository.markTransactionFailedProcessed(outbox),
+    () => transactionRepository.markTransactionProcessed(outbox),
     {
-      operationName: `markTransactionFailedProcessed:${outbox.jobId}`,
+      operationName: `markTransactionProcessed:${outbox.jobId}`,
     },
   );
 }
@@ -393,18 +435,24 @@ async function markOutboxPublishedWithRetry(
   );
 }
 
-async function buildJobFailedMessage(
+async function buildJobResultMessage(
   outbox: TransactionOutbox,
-): Promise<JobFailedMessage> {
-  const failedStage = getFailedStage(outbox.eventType);
-  const requestedAt = outbox.createdAt.toISOString();
-
+): Promise<JobResultMessage> {
   if (
     outbox.jobType !== "CONTENT_REGISTRATION" &&
     outbox.jobType !== "TRADE_APPROVAL"
   ) {
     throw new Error(
       `Unsupported outbox job type: ${outbox.jobType}`,
+    );
+  }
+
+  if (
+    outbox.eventType !== "TRANSACTION_FAILED" &&
+    outbox.eventType !== "PROOF_FAILED"
+  ) {
+    throw new Error(
+      `Invalid failure event type: ${outbox.eventType}`,
     );
   }
 
@@ -416,40 +464,31 @@ async function buildJobFailedMessage(
     );
   }
 
-  const reason = failure.failureReason;
+  return {
+    jobId: outbox.jobId,
+    jobType: outbox.jobType,
+    eventType: outbox.eventType,
+    referenceId: failure.referenceId,
+    failureReason: failure.failureReason,
+  };
+}
 
-  if (outbox.jobType === "CONTENT_REGISTRATION") {
-    return {
-      jobId: outbox.jobId,
-      requestedAt,
-      failedStage,
-      reason,
-      jobType: "CONTENT_REGISTRATION",
-      referenceId: failure.referenceId,
-    };
+async function buildTradeApprovalConfirmedMessage(
+  outbox: TransactionOutbox,
+): Promise<JobResultMessage> {
+  const job = await tradeApprovalTransactionRepository.findByApprovalJobId(outbox.jobId);
+  if (!job) {
+    throw new Error(
+      `Trade approval transaction not found: ${outbox.jobId}`,
+    );
   }
 
   return {
     jobId: outbox.jobId,
-    requestedAt,
-    failedStage,
-    reason,
     jobType: "TRADE_APPROVAL",
-    referenceId: failure.referenceId,
+    eventType: "JOB_CONFIRMED",
+    referenceId: job.purchaseId,
+    txHash: job.txHash ?? "",
   };
 }
 
-function getFailedStage(
-  eventType: TransactionOutbox["eventType"],
-): "PROOF" | "BLOCKCHAIN" {
-  switch (eventType) {
-    case "PROOF_FAILED":
-      return "PROOF";
-
-    case "TRANSACTION_FAILED":
-      return "BLOCKCHAIN";
-
-    default:
-      throw new Error(`Invalid failure event type: ${eventType}`);
-  }
-}

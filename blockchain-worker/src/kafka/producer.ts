@@ -1,5 +1,5 @@
 import { Kafka } from "kafkajs";
-import type { JobFailedMessage, AccountResultMessage, AccountRegistrationRequestMessage, PurchaseRequestMessage, PurchaseResultMessage } from "./types.js";
+import type { JobResultMessage, AccountResultMessage, AccountRegistrationRequestMessage, PurchaseRequestMessage, PurchaseResultMessage } from "./types.js";
 import { env } from "../config/env.js";
 
 const kafka = new Kafka({
@@ -35,8 +35,8 @@ export async function sendMessage(topic: string, key: string, message: unknown):
   });
 }
 
-export async function sendBlockchainFailed(message: JobFailedMessage): Promise<void> {
-  await sendMessage(env.kafkaFailureTopic, message.jobId, message);
+export async function sendJobResult(message: JobResultMessage): Promise<void> {
+  await sendMessage(env.kafkaJobResultTopic, message.jobId, message);
 }
 
 export async function sendAccountRegistrationResult(message: AccountResultMessage): Promise<void> {

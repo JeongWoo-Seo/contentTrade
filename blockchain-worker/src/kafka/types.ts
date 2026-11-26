@@ -1,27 +1,25 @@
 import type { OutboxEventType, OutboxJobType } from "@prisma/client";
 
-type FailedStage = "PROOF" | "BLOCKCHAIN";
+export type JobType =
+  | "CONTENT_REGISTRATION"
+  | "TRADE_APPROVAL";
 
-interface BaseMessage {
+export type EventType =
+  | "TRANSACTION_FAILED"
+  | "PROOF_FAILED"
+  | "JOB_CONFIRMED";
+
+// market-server와 동일한 작업 결과 메시지 구조.
+export interface JobResultMessage {
   jobId: string;
-  requestedAt: string;
-}
-
-interface BaseJobFailedMessage extends BaseMessage {
-  failedStage: FailedStage;
-  reason: string;
+  jobType: JobType;
+  eventType: EventType;
   referenceId: number;
+  // TRANSACTION_FAILED | PROOF_FAILED
+  failureReason?: string;
+  // JOB_CONFIRMED
+  txHash?: string;
 }
-
-interface RegistrationJobFailedMessage extends BaseJobFailedMessage {
-  jobType: "CONTENT_REGISTRATION";
-}
-
-interface TradeJobFailedMessage extends BaseJobFailedMessage {
-  jobType: "TRADE_APPROVAL";
-}
-
-export type JobFailedMessage = RegistrationJobFailedMessage | TradeJobFailedMessage;
 
 export interface AccountResultMessage {
   jobId: string;

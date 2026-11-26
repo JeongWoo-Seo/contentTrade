@@ -3,7 +3,7 @@ import { outboxRepository } from "./outbox.repository.js";
 import type { TransactionOutbox, ContentRegistrationTransaction, TradeApprovalTransaction } from "@prisma/client";
 
 export const transactionRepository = {
-    async markTransactionFailedProcessed(
+    async markTransactionProcessed(
         outbox: TransactionOutbox,
     ): Promise<void> {
         await prisma.$transaction(async (tx) => {
