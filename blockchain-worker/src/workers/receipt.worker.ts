@@ -8,7 +8,7 @@ export class ReceiptWorker {
 
   async start(): Promise<void> {
     this.running = true;
-    console.log("[blockchain-worker] receipt worker started");
+    console.log("[receipt-worker] receipt worker started");
 
     await startConsumer<ReceiptMessage>({
       topic: TOPICS.receipt,

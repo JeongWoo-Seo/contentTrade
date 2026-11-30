@@ -14,7 +14,7 @@ export class TransactionWorker {
 
   async start(): Promise<void> {
     this.running = true;
-    console.log("[blockchain-worker] transaction worker started");
+    console.log("[transaction-worker] transaction worker started");
 
     await startConsumer({
       topic: TOPICS.transaction,
@@ -23,7 +23,7 @@ export class TransactionWorker {
       shouldRun: () => this.running,
     });
 
-    console.log("[blockchain-worker] transaction worker stopped");
+    console.log("[transaction-worker] transaction worker stopped");
   }
 
   stop(): void {

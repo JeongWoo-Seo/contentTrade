@@ -6,18 +6,18 @@ export class OutboxWorker {
 
   async start(): Promise<void> {
     this.running = true;
-    console.log("[blockchain-worker] outbox worker started");
+    console.log("[outbox-worker] outbox worker started");
 
     while (this.running) {
       try {
         await publishNextPendingOutbox();
       } catch (error) {
-        console.error("[blockchain-worker] outbox worker error:", error);
+        console.error("[outbox-worker] outbox worker error:", error);
       }
       await this.sleep();
     }
 
-    console.log("[blockchain-worker] outbox worker stopped");
+    console.log("[outbox-worker] outbox worker stopped");
   }
 
   stop(): void {

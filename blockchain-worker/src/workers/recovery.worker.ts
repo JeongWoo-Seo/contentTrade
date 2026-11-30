@@ -22,18 +22,18 @@ export class RecoveryWorker {
 
   async start(): Promise<void> {
     this.running = true;
-    console.log("[blockchain-worker] recovery worker started");
+    console.log("[recovery-worker] recovery worker started");
 
     while (this.running) {
       try {
         await this.recoverMissingOutbox();
       } catch (error) {
-        console.error("[blockchain-worker] recovery worker error:", error);
+        console.error("[recovery-worker] recovery worker error:", error);
       }
       await this.sleep();
     }
 
-    console.log("[blockchain-worker] recovery worker stopped");
+    console.log("[recovery-worker] recovery worker stopped");
   }
 
   stop(): void {
@@ -54,7 +54,7 @@ export class RecoveryWorker {
     if (rows.length > 0) {
       const result = await outboxRepository.createManySkipDuplicates(rows);
       if (result.count > 0) {
-        console.log(`[blockchain-worker] recovery created ${result.count} missing outbox records`);
+        console.log(`[recovery-worker] recovery created ${result.count} missing outbox records`);
       }
     }
   }

@@ -12,8 +12,35 @@ export async function getPendingNonce(): Promise<number> {
 export async function signTransaction(
   transaction: TransactionInput,
 ): Promise<SignedTransaction> {
+  // 현재 RPC 네트워크 확인
+  const network = await provider.getNetwork();
+
+  if (transaction.chainId === undefined) {
+    throw new Error("Transaction chainId is missing");
+  }
+
+  if (BigInt(transaction.chainId) !== network.chainId) {
+    throw new Error(
+      `Chain ID mismatch: transaction=${transaction.chainId}, ` +
+      `network=${network.chainId}`,
+    );
+  }
+
+  // TX 서명
   const signedTx = await wallet.signTransaction(transaction);
+
+  // Raw Transaction 검증
+  const parsedTx = ethers.Transaction.from(signedTx);
+
+  if (parsedTx.chainId !== network.chainId) {
+    throw new Error(
+      `Signed transaction chainId mismatch: ` +
+      `expected=${network.chainId}, actual=${parsedTx.chainId}`,
+    );
+  }
+
   const txHash = ethers.keccak256(signedTx);
+
   return {
     signedTx,
     txHash,
@@ -42,46 +69,13 @@ export async function simulateRegisterContent(
   proof: string,
   publicSignals: string,
 ): Promise<void> {
-  const parsedProof = JSON.parse(proof) as Groth16Proof;
-
-  let parsedPublicSignals: unknown = JSON.parse(publicSignals);
-
-  // 이중 직렬화된 경우 한 번 더 파싱
-  if (typeof parsedPublicSignals === "string") {
-    parsedPublicSignals = JSON.parse(parsedPublicSignals);
-  }
-
-  if (
-    !Array.isArray(parsedPublicSignals) || parsedPublicSignals.length !== 4 ||
-    !parsedPublicSignals.every((signal) => typeof signal === "string")) {
-    throw new Error(
-      `Expected 4 public signals, got ${Array.isArray(parsedPublicSignals)
-        ? parsedPublicSignals.length
-        : typeof parsedPublicSignals
-      }`,
-    );
-  }
-
-  const a: [string, string] = [
-    parsedProof.pi_a[0],
-    parsedProof.pi_a[1],
-  ];
-
-  // snarkjs의 pi_b 좌표는 Solidity pairing 입력에 맞게 순서를 바꿉니다.
-  const b: [[string, string], [string, string]] = [
-    [parsedProof.pi_b[0][1], parsedProof.pi_b[0][0]],
-    [parsedProof.pi_b[1][1], parsedProof.pi_b[1][0]],
-  ];
-
-  const c: [string, string] = [
-    parsedProof.pi_c[0],
-    parsedProof.pi_c[1],
-  ];
+  const parsedProof = parseProof(proof);
+  const parsedPublicSignals = parsePublicSignals(publicSignals, 4);
 
   await contentTradeContract.registerContent.staticCall(
-    a,
-    b,
-    c,
+    parsedProof.a,
+    parsedProof.b,
+    parsedProof.c,
     parsedPublicSignals,
   );
 }
@@ -90,49 +84,70 @@ export async function simulateTradeApproval(
   proof: string,
   publicSignals: string,
 ): Promise<void> {
-  const parsedProof = JSON.parse(proof) as Groth16Proof;
+  const parsedProof = parseProof(proof);
+  const parsedPublicSignals = parsePublicSignals(publicSignals, 6);
 
-  let parsedPublicSignals: unknown = JSON.parse(publicSignals);
+  await contentTradeContract.approveTrade.staticCall(
+    parsedProof.a,
+    parsedProof.b,
+    parsedProof.c,
+    parsedPublicSignals,
+  );
+}
+
+function parseProof(proofJson: string) {
+  const proof = JSON.parse(proofJson) as Groth16Proof;
+
+  return {
+    a: [
+      BigInt(proof.pi_a[0]),
+      BigInt(proof.pi_a[1]),
+    ] as [bigint, bigint],
+
+    // snarkjs의 pi_b 좌표 순서를 Solidity pairing 입력에 맞게 변환
+    b: [
+      [
+        BigInt(proof.pi_b[0][1]),
+        BigInt(proof.pi_b[0][0]),
+      ],
+      [
+        BigInt(proof.pi_b[1][1]),
+        BigInt(proof.pi_b[1][0]),
+      ],
+    ] as [[bigint, bigint], [bigint, bigint]],
+
+    c: [
+      BigInt(proof.pi_c[0]),
+      BigInt(proof.pi_c[1]),
+    ] as [bigint, bigint],
+  };
+}
+
+function parsePublicSignals(
+  publicSignalsJson: string,
+  expectedLength: number,
+): bigint[] {
+  let parsed: unknown = JSON.parse(publicSignalsJson);
 
   // 이중 직렬화된 경우 한 번 더 파싱
-  if (typeof parsedPublicSignals === "string") {
-    parsedPublicSignals = JSON.parse(parsedPublicSignals);
+  if (typeof parsed === "string") {
+    parsed = JSON.parse(parsed);
   }
 
   if (
-    !Array.isArray(parsedPublicSignals) || parsedPublicSignals.length !== 6 ||
-    !parsedPublicSignals.every((signal) => typeof signal === "string")) {
+    !Array.isArray(parsed) ||
+    parsed.length !== expectedLength ||
+    !parsed.every((signal) => typeof signal === "string")
+  ) {
     throw new Error(
-      `Expected 4 public signals, got ${Array.isArray(parsedPublicSignals)
-        ? parsedPublicSignals.length
-        : typeof parsedPublicSignals
+      `Expected ${expectedLength} public signals, got ${
+        Array.isArray(parsed) ? parsed.length : typeof parsed
       }`,
     );
   }
 
-  const a: [string, string] = [
-    parsedProof.pi_a[0],
-    parsedProof.pi_a[1],
-  ];
-
-  // snarkjs의 pi_b 좌표는 Solidity pairing 입력에 맞게 순서를 바꿉니다.
-  const b: [[string, string], [string, string]] = [
-    [parsedProof.pi_b[0][1], parsedProof.pi_b[0][0]],
-    [parsedProof.pi_b[1][1], parsedProof.pi_b[1][0]],
-  ];
-
-  const c: [string, string] = [
-    parsedProof.pi_c[0],
-    parsedProof.pi_c[1],
-  ];
-
-  await contentTradeContract.approveTrade.staticCall(
-    proof,
-    publicSignals,
-  );
+  return parsed.map((signal) => BigInt(signal));
 }
-
-
 
 export async function getEip1559Fee(): Promise<Eip1559Fee> {
   const feeData = await provider.getFeeData();
@@ -321,7 +336,7 @@ export async function checkPurchaseReceipt(
   // 5. publicSignals 추출
   const publicSignals = parsed.args[3];
 
-  if (!publicSignals || publicSignals.length !== 13) {
+  if (!publicSignals || publicSignals.length !== 17) {
     return {
       status: "FAILED",
       reason: "Invalid purchase publicSignals",
@@ -331,9 +346,9 @@ export async function checkPurchaseReceipt(
 
   // 6. 필요한 Trade 정보 추출
   const tradeData = {
-    cm_svr: publicSignals[0].toString(),
-    cm_auth: publicSignals[1].toString(),
-
+    cm_auth: publicSignals[0].toString(),
+    cm_svr: publicSignals[1].toString(),
+    
     c0: [
       publicSignals[6].toString(),
       publicSignals[7].toString(),

@@ -5,7 +5,6 @@ export const jobFailureRepository = {
         return prisma.jobFailure.findFirst({
             where: {
                 jobId,
-                jobType: "ACCOUNT_REGISTRATION",
             },
             orderBy: {
                 createdAt: "desc",

@@ -12,7 +12,7 @@ export class ResultSendWorker {
 
   async start(): Promise<void> {
     this.running = true;
-    console.log("[blockchain-worker] result send worker started");
+    console.log("[result-worker] result send worker started");
 
     await startConsumer({
       topic: TOPICS.result,
@@ -21,7 +21,7 @@ export class ResultSendWorker {
       shouldRun: () => this.running,
     });
 
-    console.log("[blockchain-worker] result send worker stopped");
+    console.log("[result-worker] result send worker stopped");
   }
 
   stop(): void {

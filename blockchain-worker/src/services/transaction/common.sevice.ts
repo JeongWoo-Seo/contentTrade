@@ -252,20 +252,39 @@ export async function buildTransaction(
     transactiontype: string
 ): Promise<TransactionInput> {
     // ============================================================
-    // 1. Nonce
+    // 1. Network & Nonce
     // ============================================================
+
+    const network = await provider.getNetwork();
+    const chainId = network.chainId;
 
     const nonce = await getPendingNonce();
 
     // ============================================================
     // 2. Calldata
     // ============================================================
+
+    const proof = JSON.parse(job.proof);
+    const publicSignals = JSON.parse(job.publicSignals);
+
+    const a = [
+        proof.pi_a[0],
+        proof.pi_a[1],
+    ];
+
+    const b = [
+        [proof.pi_b[0][1], proof.pi_b[0][0]],
+        [proof.pi_b[1][1], proof.pi_b[1][0]],
+    ];
+
+    const c = [
+        proof.pi_c[0],
+        proof.pi_c[1],
+    ];
+
     const data = contentTradeContract.interface.encodeFunctionData(
         transactiontype,
-        [
-            job.proof,
-            job.publicSignals,
-        ],
+        [a, b, c, publicSignals],
     );
 
     // ============================================================
@@ -297,6 +316,7 @@ export async function buildTransaction(
         to: contentTradeContract.target as string,
         data,
         nonce,
+        chainId,
         gasLimit,
         maxFeePerGas,
         maxPriorityFeePerGas,

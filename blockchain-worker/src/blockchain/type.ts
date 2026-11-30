@@ -2,11 +2,12 @@
 export type TransactionInput = {
   to: string;
   data: string;
+  chainId: bigint;
   nonce: number;
-  gasLimit?: bigint;
+  gasLimit: bigint;
   maxFeePerGas?: bigint;
   maxPriorityFeePerGas?: bigint;
-  value?: bigint;
+  value: bigint;
 };
 
 export type SignedTransaction = {
