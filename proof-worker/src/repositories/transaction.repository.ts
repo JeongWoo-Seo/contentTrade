@@ -22,7 +22,7 @@ export const transactionRepository = {
 
           // ZK Proof
           proof: data.ContentRegistrationProof.proof,
-          publicSignals: JSON.stringify(data.ContentRegistrationProof.publicSignals),
+          publicSignals: data.ContentRegistrationProof.publicSignals,
 
           // 암호화 데이터 (CT_data concat + Poseidon 공개값 + 복호화 파라미터)
           encryptedData: encryption.encryptedData,

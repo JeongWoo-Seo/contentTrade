@@ -15,7 +15,6 @@ import {
   failJobOutboxWithRetry,
   findTradeApprovalByPurchaseIdWithRetry,
   createTradeApproveProof,
-  claimTradeApprovalWithRetry,
   getTradeApprovalWithRetry,
   verifyTradeOrder,
   saveTradeApprovalWithRetry,
@@ -23,7 +22,7 @@ import {
 import { getContentRegistrationSourceWithRetry } from "../service/proof.service.js";
 import { PublicCiphertext } from "../crypto/encryption.js";
 import { unwrapDataEncKey } from "../crypto/key-wrapping.js";
-import { parseFieldElement } from "../crypto/poseidon.js"; 
+import { parseFieldElement } from "../crypto/poseidon.js";
 
 export class ProofWorker {
   readonly workerId: string;
@@ -41,25 +40,59 @@ export class ProofWorker {
 
     await this.consumer.run({
       autoCommit: false,
+
       eachMessage: async ({ topic, partition, message }) => {
+        const commitOffset = async () => {
+          const nextOffset = (BigInt(message.offset) + 1n).toString();
+
+          await this.consumer?.commitOffsets([
+            { topic, partition, offset: nextOffset },
+          ]);
+        };
+
         if (!message.value) {
+          console.error("Empty Kafka message");
+
+          // DLQ 또는 별도 오류 기록 후 Commit
+          await commitOffset();
           return;
         }
 
         let payload: ProofRequestedMessage;
+
         try {
-          payload = JSON.parse(message.value.toString()) as ProofRequestedMessage;
+          payload = JSON.parse(
+            message.value.toString(),
+          ) as ProofRequestedMessage;
+
         } catch (error) {
-          console.error(`[${this.workerId}] invalid proof_requested message: ${error instanceof Error ? error.message : String(error)}`);
+          console.error(
+            `[${this.workerId}] invalid proof_requested message:`,
+            error,
+          );
+
+          // 잘못된 메시지는 재처리할 수 없으므로 DLQ 기록 후 Commit
+          await commitOffset();
           return;
         }
 
-        await this.handle(payload);
+        try {
+          await this.handle(payload);
 
-        const nextOffset = String(Number(message.offset) + 1);
-        await this.consumer?.commitOffsets([
-          { topic, partition, offset: nextOffset },
-        ]);
+          // 정상 처리 완료 후 Commit
+          await commitOffset();
+
+        } catch (error) {
+          console.error(
+            `[${this.workerId}] proof processing failed`,
+            `jobId=${payload.jobId}`,
+            error,
+          );
+
+          // Commit하지 않는다.
+          // 오류를 다시 던져 KafkaJS가 Consumer 오류를 처리하도록 한다.
+          throw error;
+        }
       },
     });
 
@@ -173,7 +206,7 @@ export class ProofWorker {
       return;
     }
 
-    // 2. c0, c1 복호화
+    // 2. c0, c1 , c2복호화
     const tradeDataParsed = JSON.parse(existing.tradeData);
     const cipher: PublicCiphertext = {
       c0: [
@@ -224,7 +257,7 @@ export class ProofWorker {
       buyHistoryId: message.referenceId,
       cmAuth: tradeDataParsed.cm_auth,
       cmSvr: tradeDataParsed.cm_svr,
-      pkOwnSvr ,
+      pkOwnSvr,
       decrypted,
       dataEncKey
     });
