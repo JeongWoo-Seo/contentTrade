@@ -77,7 +77,7 @@ export function NovelList() {
       // [구매 절차 3/8] ENA 복호화 후 price 차감
       // [구매 절차 4/8] 차감된 잔액을 기존 ENA 방식으로 재암호화
       const balanceUpdate = await computeAccountBalanceUpdate(kENA, ena, BigInt(tradeInfo.price));
-      console.log('[purchase] 계좌 잔액 처리 완료:', balanceUpdate);
+      console.log('[purchase] 계좌 잔액 처리 완료:');
 
       // [구매 절차 5/8] Cm 및 주문 정보 암호화
       if (!secrets.pkEnc) {
@@ -109,6 +109,7 @@ export function NovelList() {
       // [구매 절차 6/8] Proof + public input 생성
       const { proof, publicSignals } = await generateTradeProof(input);
 
+      console.log('[purchase] proof 생성 완료');
       // [구매 절차 7/8] 블록체인에서 ZK proof 검증
       const wallet = getWallet();
       if (!wallet) {
@@ -121,7 +122,7 @@ export function NovelList() {
         proof,
         publicSignals,
       });
-
+      
       // [구매 절차 8/8] 거래 승인 요청을 tx_hash와 함께 서버에 전달
       await requestPurchase(item.id, txHash);
 

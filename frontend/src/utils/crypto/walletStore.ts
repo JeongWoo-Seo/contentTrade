@@ -46,17 +46,25 @@ const TEST_ACCOUNT_INDEX_KEY = 'test-account-index';
 
 export function getNextTestAccountIndex(): number {
   const storedIndex = localStorage.getItem(TEST_ACCOUNT_INDEX_KEY);
-  //const accountIndex = storedIndex === null ? 1 : Number(storedIndex);
-const accountIndex =2
-  if (
-    !Number.isSafeInteger(accountIndex) ||
-    accountIndex < 1 ||
-    accountIndex >= 10
-  ) {
-    throw new Error('No available Anvil test accounts');
+
+  let accountIndex = storedIndex === null ? 1 : Number(storedIndex);
+
+  if (!Number.isSafeInteger(accountIndex) || accountIndex < 1) {
+    throw new Error('Invalid test account index');
   }
 
-  localStorage.setItem(TEST_ACCOUNT_INDEX_KEY, String(accountIndex + 1));
+  // 10 이상이면 1부터 다시 시작
+  if (accountIndex >= 10) {
+    accountIndex = 1;
+  }
+
+  // 다음 인덱스 저장 (9 다음은 1)
+  const nextIndex = accountIndex >= 9 ? 1 : accountIndex + 1;
+
+  localStorage.setItem(
+    TEST_ACCOUNT_INDEX_KEY,
+    String(nextIndex),
+  );
 
   return accountIndex;
 }

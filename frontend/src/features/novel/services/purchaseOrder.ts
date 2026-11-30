@@ -135,14 +135,14 @@ export function buildGenerateTradeInput(params: GenerateTradeInputParams) {
     // Public inputs
     cm_auth: purchaseOrder.cm_auth.toString(),
     cm_svr: purchaseOrder.cm_svr.toString(),
-    c0: [purchaseOrder.c0[0].toString(), purchaseOrder.c0[1].toString()],
-    c1_auth: purchaseOrder.c1_auth.toString(),
-    c1_svr: purchaseOrder.c1_svr.toString(),
-    c2: purchaseOrder.c2.map((v) => v.toString()),
     oldEna_r: balanceUpdate.oldEna.r.toString(),
     oldEna_ct: balanceUpdate.oldEna.ct.toString(),
     newEna_r: balanceUpdate.newEna.r.toString(),
     newEna_ct: balanceUpdate.newEna.ct.toString(),
+    c0: [purchaseOrder.c0[0].toString(), purchaseOrder.c0[1].toString()],
+    c1_auth: purchaseOrder.c1_auth.toString(),
+    c1_svr: purchaseOrder.c1_svr.toString(),
+    c2: purchaseOrder.c2.map((v) => v.toString()),
 
     // Private inputs
     fee_svr: purchaseOrder.fee_svr.toString(),

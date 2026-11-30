@@ -41,7 +41,7 @@ export function generateSkOwn(): string {
 
   // 32-byte random value -> BigInt -> modulo SUBGROUP_ORDER
   const randomValue = BigInt(`0x${bytesToHex(bytes)}`);
-  const skOwn = randomValue % SUBGROUP_ORDER;
+  const skOwn = randomValue % FIELD_PRIME;
 
   // Hex string without 0x prefix
   return skOwn.toString(16);
@@ -60,7 +60,7 @@ export async function deriveAccount(skOwn: string): Promise<Account> {
 
   return {
     skOwn,
-    skEnc: bigintToHex64(skEncField),
+    skEnc: bigintToHex64(skEncScalar),
     kENA: bigintToHex64(kENA),
     pkOwn: bigintToHex64(pkOwn),
     pkEnc: pointToHex(pkEncPoint),
