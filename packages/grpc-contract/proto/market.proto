@@ -1,0 +1,100 @@
+syntax = "proto3";
+
+package market;
+
+service MarketService {
+  rpc GetContentRegistration (GetContentRegistrationRequest) returns (GetContentRegistrationResponse);
+  rpc CompleteContentRegistration(CompleteContentRegistrationRequest) returns (CompleteContentRegistrationResponse);
+
+  rpc GetTradeApproval (GetTradeApprovalRequest) returns (GetTradeApprovalResponse);
+  rpc CompleteTradeApproval(CompleteTradeApprovalRequest) returns (CompleteTradeApprovalResponse);
+}
+
+message GetContentRegistrationRequest {
+  int32  registration_id = 1;
+  string job_id          = 2;
+}
+
+message GetContentRegistrationResponse {
+  int32  registration_id = 1;
+  string original_text   = 2;
+  string author_pk_own   = 3;
+}
+
+message CompleteContentRegistrationRequest {
+  string job_id          = 1;
+  int32  registration_id = 2;
+
+  // ----------------------------------------------------------
+  // 암호화된 소설 데이터
+  // ----------------------------------------------------------
+
+  // CT_data 를 각각 32-byte BE 로 연결 (DATA_BLOCK_NUM × 32 bytes)
+  bytes encrypted_data = 3;
+
+  // ----------------------------------------------------------
+  // 복호화 파라미터
+  // ----------------------------------------------------------
+
+  // dataEncKey를 서버 master key로 암호화한 값 ([IV(12)][authTag(16)][ciphertext(32)])
+  bytes encrypted_data_key = 4;
+
+  // Poseidon 암호화 랜덤값 CT_r (canonical 64-char hex string)
+  string ct_r = 5;
+
+  // 암호화 포맷 버전
+  int32 encryption_version = 6;
+
+  // ----------------------------------------------------------
+  // Poseidon 공개값 (canonical 64-char hex string)
+  // ----------------------------------------------------------
+  string h_k    = 7;
+  string h_data = 8;
+  string h_ct   = 9;
+
+  // ----------------------------------------------------------
+  // Blockchain 결과
+  // ----------------------------------------------------------
+
+  // 블록체인 트랜잭션 hash
+  string tx_hash = 10;
+}
+
+message CompleteContentRegistrationResponse {
+  bool   success = 1;
+  string message = 2;
+}
+
+// trade approval
+
+message GetTradeApprovalRequest {
+  int32  purchase_id = 1;
+  string job_id      = 2;
+}
+
+message GetTradeApprovalResponse {
+  string job_id                 = 1;
+  int32  purchase_id            = 2;
+  bytes  encrypted_data_enc_key = 3;
+  uint64 price                  = 4;
+  string h_k                    = 5;//dec string
+  string pk_enc_cons            = 6;//hex string
+  string pk_own_auth            = 7;//hex string
+}
+
+message CompleteTradeApprovalRequest {
+  string job_id   = 1;
+  int32  trade_id = 2;
+
+  // ----------------------------------------------------------
+  // Blockchain 결과
+  // ----------------------------------------------------------
+
+  // 블록체인 트랜잭션 hash
+  string tx_hash = 3;
+}
+
+message CompleteTradeApprovalResponse {
+  bool   success = 1;
+  string message = 2;
+}
