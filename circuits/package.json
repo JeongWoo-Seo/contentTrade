@@ -1,0 +1,13 @@
+{
+  "dependencies": {
+    "circomlib": "^2.0.5",
+    "snarkjs": "^0.7.6"
+  },
+  "scripts": {
+    "circom_regist_content": "circom circuits/regist_content.circom -l node_modules --r1cs --wasm --sym -o builds",
+    "circom_generate_trade": "circom circuits/generate_trade.circom -l node_modules --r1cs --wasm --sym -o builds/generate_trade",
+    "circom_approve_trade": "circom circuits/approve_trade.circom -l node_modules --r1cs --wasm --sym -o builds/approve_trade",
+    "make_approve_trade": "./run_approve_trade.sh ./inputs/approve_trade_input.json",
+    "make_generate_trade": "./run_generate_trade.sh ./inputs/generate_trade_input.json"
+  }
+}
