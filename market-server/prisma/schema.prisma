@@ -2,6 +2,7 @@
 
 generator client {
   provider = "prisma-client-js"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -255,7 +256,9 @@ model BuyHistory {
 
   content ContentList @relation(fields: [contentId], references: [id])
 
-  @@unique([buyerId, contentId])
+
+  // 진행 중이거나 승인된 구매만 중복 방지
+  @@unique([buyerId, contentId], where: raw("status IN ('REVIEWING', 'APPROVING', 'APPROVED')"))
   @@index([buyerId])
   @@index([contentId])
   @@index([status])

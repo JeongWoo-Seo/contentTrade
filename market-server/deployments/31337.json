@@ -1,7 +1,8 @@
 {
+  "approveTradeVerifier": "0xc6e7DF5E7b4f2A278906862b61205850344D4e7d",
   "chainId": 31337,
-  "contentTrade": "0x610178dA211FEF7D417bC0e6FeD39F05609AD788",
-  "deployedAt": 1793671307,
-  "generateTradeVerifier": "0x8A791620dd6260079BF849Dc5567aDC3F2FdC318",
-  "registContentVerifier": "0x2279B7A0a67DB372996a5FaB50D91eAA73d2eBe6"
+  "contentTrade": "0x59b670e9fA9D0A427751Af201D676719a970857b",
+  "deployedAt": 1795940188,
+  "generateTradeVerifier": "0x3Aa5ebB10DC797CAC828524e59A333d0A371443c",
+  "registContentVerifier": "0x68B1D87F95878fE05B998F19b66F4baba5De1aed"
 }

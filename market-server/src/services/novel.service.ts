@@ -267,8 +267,6 @@ export const novelService = {
     const jobId = crypto.randomUUID();
 
     try {
-      // 구매 요청(BuyHistory) + 구매 요청 확인용 Outbox를 하나의 transaction으로 저장.
-      // referenceId는 BuyHistory.id.
       await buyHistoryRepository.createWithOutbox({
         jobId,
         buyerId: userId,
@@ -276,9 +274,17 @@ export const novelService = {
         txHash,
       });
     } catch (error) {
-      // 중복 구매 요청 (buyerId, contentId unique)
-      if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
-        throw new ApiError(409, "ALREADY_PURCHASED", "이미 구매를 요청한 소설입니다.");
+      if (
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        error.code === "P2002"
+      ) {
+        throw new ApiError(
+          409,
+          "PURCHASE_IN_PROGRESS",
+          "이미 구매 요청이 진행 중이거나 승인된 소설입니다.",
+        );
       }
       throw error;
     }

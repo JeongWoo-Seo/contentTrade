@@ -17,6 +17,7 @@ export function createGrpcServer() {
                     const { registrationId, jobId } = call.request;
 
                     console.log(
+                        `[market-server] `,
                         `GetContentRegistration`,
                         `registrationId=${registrationId}`,
                         `jobId=${jobId}`
@@ -65,6 +66,7 @@ export function createGrpcServer() {
                     } = call.request;
 
                     console.log(
+                        `[market-server] `,
                         `CompleteContentRegistration`,
                         `jobId=${jobId}`,
                         `registrationId=${registrationId}`
@@ -105,6 +107,7 @@ export function createGrpcServer() {
                     const { jobId, purchaseId } = call.request;
 
                     console.log(
+                        `[market-server] `,
                         `GetTradeApproval`,
                         `purchaseId=${purchaseId}`,
                         `jobId=${jobId}`

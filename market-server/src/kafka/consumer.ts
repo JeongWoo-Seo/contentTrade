@@ -36,6 +36,7 @@ export async function connectJobResultConsumer(): Promise<void> {
                     message.value.toString()
                 ) as JobResultMessage;
 
+                console.log(`[market-server] recieve job result jobId=${data.jobId}`);
                 await handleJobResult(data);
             } catch (error) {
                 console.error("[market-server] failed to process job result", error);
@@ -136,6 +137,7 @@ export async function connectAccountResultConsumer(): Promise<void> {
                     message.value.toString()
                 ) as AccountResultMessage;
 
+                console.log(`[market-server] recieve verification result jobId=${data.jobId}`);
                 if (data.jobType === "PURCHASE_VERIFICATION") {
                     await handlePurchaseResult(data);
                 } else {
