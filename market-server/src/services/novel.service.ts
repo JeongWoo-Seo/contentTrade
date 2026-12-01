@@ -111,12 +111,12 @@ export const novelService = {
 
   async markTradeApprovalConfirmed({
     purchaseId,
-    txHash,
+    approvalTxHash,
   }: {
     purchaseId: number,
-    txHash: string
+    approvalTxHash: string
   }) {
-    return buyHistoryRepository.markTradeApprovalConfirmed(purchaseId, txHash);
+    return buyHistoryRepository.markTradeApprovalConfirmed(purchaseId, approvalTxHash);
   },
 
   async completeRegistration({
@@ -245,12 +245,12 @@ export const novelService = {
     };
   },
 
-  async purchaseContent(userId: number, contentId: number, txHash: unknown) {
+  async purchaseContent(userId: number, contentId: number, requestTxHash: unknown) {
     if (!Number.isInteger(contentId) || contentId < 1) {
       throw new ApiError(404, "NOT_FOUND", "존재하지 않는 소설입니다.");
     }
-    if (typeof txHash !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(txHash)) {
-      throw new ApiError(400, "VALIDATION_ERROR", "txHash 형식이 올바르지 않습니다.");
+    if (typeof requestTxHash !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(requestTxHash)) {
+      throw new ApiError(400, "VALIDATION_ERROR", "requestTxHash 형식이 올바르지 않습니다.");
     }
 
     const content = await contentListRepository.findById(contentId);
@@ -271,7 +271,7 @@ export const novelService = {
         jobId,
         buyerId: userId,
         contentId,
-        txHash,
+        requestTxHash,
       });
     } catch (error) {
       if (
@@ -289,7 +289,7 @@ export const novelService = {
       throw error;
     }
 
-    return { contentId, txHash };
+    return { contentId, requestTxHash };
   },
 
   async getTradeApproval(purchaseId: number) {
@@ -308,6 +308,53 @@ export const novelService = {
       hK: buyHistory.content.hK,
       pkEncCons: buyHistory.buyer.pkEnc,
       pkOwnAuth: buyHistory.content.author.pkOwn
+    };
+  },
+
+  // 내 구매 목록: BuyHistory + 콘텐츠 정보.
+  async listPurchases(userId: number, pageRaw: unknown, sizeRaw: unknown) {
+    const { page, size, skip, take } = parsePagination(pageRaw, sizeRaw);
+    const { items, total } = await buyHistoryRepository.findManyByBuyer(userId, skip, take);
+
+    return {
+      items: items.map((item) => ({
+        id: item.id,
+        contentId: item.contentId,
+        title: item.content.title,
+        price: item.content.price.toNumber(),
+        status: item.status,
+        rejectionReason: item.rejectionReason,
+        approvalTxHash: item.approvalTxHash,
+        createdAt: item.createdAt,
+        updatedAt: item.updatedAt,
+      })),
+      page,
+      size,
+      total,
+    };
+  },
+
+  // 승인된 구매의 콘텐츠 열람 데이터 (승인 txHash + 암호화 데이터 + ctR + h_k).
+  async getContentViewData(userId: number, purchaseId: number) {
+    if (!Number.isInteger(purchaseId) || purchaseId < 1) {
+      throw new ApiError(404, "NOT_FOUND", "존재하지 않는 구매입니다.");
+    }
+
+    const purchase = await buyHistoryRepository.findApprovedByIdWithContent(purchaseId, userId);
+    if (!purchase) {
+      throw new ApiError(404, "NOT_FOUND", "존재하지 않는 구매입니다.");
+    }
+    if (purchase.status !== "APPROVED") {
+      throw new ApiError(403, "NOT_APPROVED", "아직 승인되지 않은 콘텐츠입니다.");
+    }
+
+    return {
+      purchaseId: purchase.id,
+      title: purchase.content.title,
+      approvalTxHash: purchase.approvalTxHash,
+      encryptedData: Buffer.from(purchase.content.encryptedData).toString("hex"),
+      ctR: purchase.content.ctR,
+      hK: purchase.content.hK,
     };
   },
 };

@@ -246,8 +246,11 @@ model BuyHistory {
   // 거래 거절 사유
   rejectionReason String? @map("rejection_reason") @db.Text
 
-  // Ethereum transaction hash
-  txHash String? @map("tx_hash") @db.VarChar(66)
+  // 거래 요청 트랜잭션 해시 (frontend가 전송한 purchaseContent tx)
+  requestTxHash String? @map("request_tx_hash") @db.VarChar(66)
+
+  // 거래 승인 트랜잭션 해시 (Kafka JOB_CONFIRMED로 전달된 approve tx)
+  approvalTxHash String? @map("approval_tx_hash") @db.VarChar(66)
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")

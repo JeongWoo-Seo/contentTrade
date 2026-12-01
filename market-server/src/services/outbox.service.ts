@@ -107,14 +107,14 @@ export async function buildPurchaseMessage(
   outbox: Outbox,
 ): Promise<PurchaseRequestMessage> {
   const buyHistory = await buyHistoryRepository.findById(outbox.referenceId);
-  if (!buyHistory || !buyHistory.txHash) {
+  if (!buyHistory || !buyHistory.requestTxHash) {
     throw new Error(`purchase outbox references missing buy history or txHash id=${outbox.referenceId}`);
   }
 
   return {
     jobId: outbox.jobId,
     jobType: "PURCHASE_VERIFICATION",
-    txHash: buyHistory.txHash,
+    txHash: buyHistory.requestTxHash,
     referenceId: buyHistory.id,
     requestedAt: outbox.createdAt.toISOString(),
   };

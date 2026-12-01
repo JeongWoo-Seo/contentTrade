@@ -82,7 +82,7 @@ async function handleJobResult(
         if (message.eventType === "JOB_CONFIRMED") {
             await novelService.markTradeApprovalConfirmed({
                 purchaseId: message.referenceId,
-                txHash: message.txHash ?? "",
+                approvalTxHash: message.txHash ?? "",
             });
             return;
         }

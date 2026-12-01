@@ -192,11 +192,11 @@ describe("POST /api/novels/:id/purchase", () => {
     const res = await request(app)
       .post(`/api/novels/${content.id}/purchase`)
       .set(authHeader(user.id))
-      .send({ txHash: TX_HASH });
+      .send({ requestTxHash: TX_HASH });
 
     assert.equal(res.status, 200);
     assert.equal(res.body.contentId, content.id);
-    assert.equal(res.body.txHash, TX_HASH);
+    assert.equal(res.body.requestTxHash, TX_HASH);
   });
 
   it("구매 요청 시 BuyHistory와 PURCHASE_VERIFICATION Outbox를 함께 생성한다", async () => {
@@ -204,7 +204,7 @@ describe("POST /api/novels/:id/purchase", () => {
     const res = await request(app)
       .post(`/api/novels/${content.id}/purchase`)
       .set(authHeader(user.id))
-      .send({ txHash: TX_HASH });
+      .send({ requestTxHash: TX_HASH });
 
     assert.equal(res.status, 200);
 
@@ -214,7 +214,7 @@ describe("POST /api/novels/:id/purchase", () => {
     });
     assert.ok(buyHistory, "BuyHistory가 생성되어야 한다");
     assert.equal(buyHistory.status, "REVIEWING");
-    assert.equal(buyHistory.txHash, TX_HASH);
+    assert.equal(buyHistory.requestTxHash, TX_HASH);
 
     // Outbox 생성 확인 (referenceId = BuyHistory.id, PENDING)
     const outbox = await prisma.outbox.findFirst({
@@ -229,7 +229,7 @@ describe("POST /api/novels/:id/purchase", () => {
     const res = await request(app)
       .post(`/api/novels/${content.id}/purchase`)
       .set(authHeader(user.id))
-      .send({ txHash: TX_HASH });
+      .send({ requestTxHash: TX_HASH });
 
     assert.equal(res.status, 409);
     assert.equal(res.body.error, "CONTENT_NOT_AVAILABLE");
@@ -240,7 +240,7 @@ describe("POST /api/novels/:id/purchase", () => {
     const res = await request(app)
       .post(`/api/novels/${content.id}/purchase`)
       .set(authHeader(user.id))
-      .send({ txHash: TX_HASH });
+      .send({ requestTxHash: TX_HASH });
 
     assert.equal(res.status, 409);
     assert.equal(res.body.error, "CONTENT_NOT_AVAILABLE");
@@ -250,18 +250,18 @@ describe("POST /api/novels/:id/purchase", () => {
     const res = await request(app)
       .post("/api/novels/999999/purchase")
       .set(authHeader(user.id))
-      .send({ txHash: TX_HASH });
+      .send({ requestTxHash: TX_HASH });
 
     assert.equal(res.status, 404);
     assert.equal(res.body.error, "NOT_FOUND");
   });
 
-  it("txHash 형식이 올바르지 않으면 400을 반환한다", async () => {
+  it("requestTxHash 형식이 올바르지 않으면 400을 반환한다", async () => {
     const content = await createContentList(author.id);
     const res = await request(app)
       .post(`/api/novels/${content.id}/purchase`)
       .set(authHeader(user.id))
-      .send({ txHash: "not-a-hash" });
+      .send({ requestTxHash: "not-a-hash" });
 
     assert.equal(res.status, 400);
     assert.equal(res.body.error, "VALIDATION_ERROR");
@@ -271,8 +271,82 @@ describe("POST /api/novels/:id/purchase", () => {
     const content = await createContentList(author.id);
     const res = await request(app)
       .post(`/api/novels/${content.id}/purchase`)
-      .send({ txHash: TX_HASH });
+      .send({ requestTxHash: TX_HASH });
 
     assert.equal(res.status, 401);
+  });
+});
+
+describe("GET /api/novels/purchases", () => {
+  let user: { id: number };
+  let author: { id: number };
+
+  beforeEach(async () => {
+    user = await createUser("buyer_purchases");
+    author = await createUser("author_purchases");
+  });
+
+  it("구매 목록을 조회한다 (콘텐츠 정보 + 상태 + 승인 txHash)", async () => {
+    const content = await createContentList(author.id);
+    const approvalTxHash = `0x${"a".repeat(64)}`;
+    await createBuyHistory(user.id, content.id, { status: "APPROVED", approvalTxHash });
+
+    const res = await request(app).get("/api/novels/purchases").set(authHeader(user.id));
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.total, 1);
+    assert.equal(res.body.items[0].title, content.title);
+    assert.equal(res.body.items[0].status, "APPROVED");
+    assert.equal(res.body.items[0].approvalTxHash, approvalTxHash);
+  });
+
+  it("구매 내역이 없으면 빈 목록을 반환한다", async () => {
+    const res = await request(app).get("/api/novels/purchases").set(authHeader(user.id));
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.total, 0);
+    assert.deepEqual(res.body.items, []);
+  });
+});
+
+describe("GET /api/novels/purchases/:purchaseId", () => {
+  let user: { id: number };
+  let author: { id: number };
+
+  beforeEach(async () => {
+    user = await createUser("buyer_view");
+    author = await createUser("author_view");
+  });
+
+  it("승인(APPROVED)된 구매의 콘텐츠 열람 데이터를 반환한다", async () => {
+    const content = await createContentList(author.id);
+    const approvalTxHash = `0x${"a".repeat(64)}`;
+    const purchase = await createBuyHistory(user.id, content.id, { status: "APPROVED", approvalTxHash });
+
+    const res = await request(app).get(`/api/novels/purchases/${purchase.id}`).set(authHeader(user.id));
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.purchaseId, purchase.id);
+    assert.equal(res.body.approvalTxHash, approvalTxHash);
+    assert.ok(res.body.encryptedData);
+    assert.ok(res.body.ctR);
+    assert.ok(res.body.hK);
+  });
+
+  it("승인되지 않은 구매는 403을 반환한다", async () => {
+    const content = await createContentList(author.id);
+    const purchase = await createBuyHistory(user.id, content.id, { status: "REVIEWING" });
+
+    const res = await request(app).get(`/api/novels/purchases/${purchase.id}`).set(authHeader(user.id));
+
+    assert.equal(res.status, 403);
+    assert.equal(res.body.error, "NOT_APPROVED");
+  });
+
+  it("존재하지 않는 구매는 404를 반환한다", async () => {
+    const res = await request(app).get("/api/novels/purchases/999999").set(authHeader(user.id));
+
+    assert.equal(res.status, 404);
+    assert.equal(res.body.error, "NOT_FOUND");
   });
 });

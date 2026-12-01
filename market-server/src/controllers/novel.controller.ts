@@ -25,7 +25,17 @@ export const novelController = {
   }),
 
   purchase: asyncHandler(async (req: Request, res: Response) => {
-    const result = await novelService.purchaseContent(req.userId!, Number(req.params.id), req.body?.txHash);
+    const result = await novelService.purchaseContent(req.userId!, Number(req.params.id), req.body?.requestTxHash);
+    res.json(result);
+  }),
+
+  listPurchases: asyncHandler(async (req: Request, res: Response) => {
+    const result = await novelService.listPurchases(req.userId!, req.query.page, req.query.size);
+    res.json(result);
+  }),
+
+  getContentView: asyncHandler(async (req: Request, res: Response) => {
+    const result = await novelService.getContentViewData(req.userId!, Number(req.params.purchaseId));
     res.json(result);
   }),
 };

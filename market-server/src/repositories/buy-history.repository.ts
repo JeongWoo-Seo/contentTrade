@@ -13,7 +13,7 @@ export const buyHistoryRepository = {
   async findById(id: number) {
     return prisma.buyHistory.findUnique({
       where: { id },
-      select: { id: true, txHash: true },
+      select: { id: true, requestTxHash: true },
     });
   },
 
@@ -35,6 +35,45 @@ export const buyHistoryRepository = {
     });
   },
 
+  // 내 구매 목록 조회: 콘텐츠 정보 + 상태 + 구매 일시.
+  async findManyByBuyer(buyerId: number, skip: number, take: number) {
+    const [items, total] = await Promise.all([
+      prisma.buyHistory.findMany({
+        where: { buyerId },
+        select: {
+          id: true,
+          contentId: true,
+          status: true,
+          rejectionReason: true,
+          approvalTxHash: true,
+          createdAt: true,
+          updatedAt: true,
+          content: { select: { title: true, price: true } },
+        },
+        orderBy: { createdAt: "desc" },
+        skip,
+        take,
+      }),
+      prisma.buyHistory.count({ where: { buyerId } }),
+    ]);
+    return { items, total };
+  },
+
+  // 콘텐츠 열람 데이터 조회: 승인 txHash + 암호화 데이터(encryptedData/ctR/h_k).
+  async findApprovedByIdWithContent(purchaseId: number, buyerId: number) {
+    return prisma.buyHistory.findFirst({
+      where: { id: purchaseId, buyerId },
+      select: {
+        id: true,
+        status: true,
+        approvalTxHash: true,
+        content: {
+          select: { title: true, encryptedData: true, ctR: true, hK: true },
+        },
+      },
+    });
+  },
+
   /**
    * 구매 요청(BuyHistory) + 구매 요청 확인용 Outbox를 하나의 transaction으로 생성한다.
    * referenceId는 BuyHistory.id.
@@ -43,7 +82,7 @@ export const buyHistoryRepository = {
     jobId: string;
     buyerId: number;
     contentId: number;
-    txHash: string;
+    requestTxHash: string;
   }) {
     return prisma.$transaction(async (tx) => {
       const buyHistory = await tx.buyHistory.create({
@@ -51,7 +90,7 @@ export const buyHistoryRepository = {
           buyerId: data.buyerId,
           contentId: data.contentId,
           status: "REVIEWING",
-          txHash: data.txHash,
+          requestTxHash: data.requestTxHash,
         },
       });
 
@@ -108,13 +147,13 @@ export const buyHistoryRepository = {
   },
 
   /**
-   * 거래 승인 성공 처리. APPROVING → APPROVED로 전이하며 txHash를 저장한다.
+   * 거래 승인 성공 처리. APPROVING → APPROVED로 전이하며 approvalTxHash를 저장한다.
    * APPROVING에서만 전이하므로 중복 결과 메시지에도 멱등하다.
    */
-  async markTradeApprovalConfirmed(purchaseId: number, txHash: string) {
+  async markTradeApprovalConfirmed(purchaseId: number, approvalTxHash: string) {
     const updated = await prisma.buyHistory.updateManyAndReturn({
       where: { id: purchaseId, status: "APPROVING" },
-      data: { status: "APPROVED", txHash },
+      data: { status: "APPROVED", approvalTxHash },
     });
 
     if (updated.length === 0) {

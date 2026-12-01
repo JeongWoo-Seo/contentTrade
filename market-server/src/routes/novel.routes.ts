@@ -7,6 +7,8 @@ const router = Router();
 router.post("/", authMiddleware, novelController.create);
 router.get("/", authMiddleware, novelController.list);
 router.get("/mine", authMiddleware, novelController.listMine);
+router.get("/purchaseList", authMiddleware, novelController.listPurchases);
+router.get("/purchaseList/:purchaseId", authMiddleware, novelController.getContentView);
 router.get("/:id/trade", authMiddleware, novelController.getTradeInfo);
 router.post("/:id/purchase", authMiddleware, novelController.purchase);
 
