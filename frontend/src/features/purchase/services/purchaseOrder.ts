@@ -2,7 +2,7 @@ import { poseidonHash } from '../../../utils/crypto/poseidon';
 import { PublicKeyEncryption } from '../../../utils/crypto/encryption';
 import { fromHex, fromDecimal, randomFieldElement, hexToDecimal, splitPointHex } from '../../../utils/crypto/util';
 import { FIELD_PRIME } from '../../../utils/crypto/constants';
-import type { AccountBalanceUpdate } from '../../../utils/crypto/balance';
+import type { AccountBalanceUpdate } from './balance';
 
 // createPurchaseOrder의 반환값. generate_trade 회로 입력 조립의 재료가 된다.
 export interface PurchaseOrder {

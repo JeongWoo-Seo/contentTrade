@@ -1,6 +1,6 @@
 import fs from 'node:fs';
-import { createPurchaseOrder, buildGenerateTradeInput } from '../features/novel/services/purchaseOrder';
-import { computeAccountBalanceUpdate, type Ena } from '../utils/crypto/balance';
+import { createPurchaseOrder, buildGenerateTradeInput } from '../features/purchase/services/purchaseOrder';
+import { computeAccountBalanceUpdate, type Ena } from '../features/purchase/services/balance';
 import { SymmetricKeyEncryption } from '../utils/crypto/encryption';
 import { scalarMulBase } from '../utils/crypto/ecc';
 import { randomFieldElement, bigintToHex64 } from '../utils/crypto/util';

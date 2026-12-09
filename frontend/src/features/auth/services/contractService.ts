@@ -1,7 +1,6 @@
-import { Contract, JsonRpcProvider, Wallet, type HDNodeWallet } from 'ethers';
+import { Contract, JsonRpcProvider, type HDNodeWallet } from 'ethers';
 import { SymmetricKeyEncryption } from '../../../utils/crypto/encryption';
 import { pointFromHex, type Account } from '../../../utils/crypto/keys';
-import type { Ena } from '../../../utils/crypto/balance';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
 const RPC_URL = import.meta.env.VITE_BLOCKCHAIN_RPC_URL || 'http://localhost:8545';

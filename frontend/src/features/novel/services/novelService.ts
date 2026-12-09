@@ -3,7 +3,6 @@ import type {
   CreateNovelRequest,
   NovelListResponse,
   MyRegistrationListResponse,
-  TradeInfo,
   MyRegistrationItem,
 } from '../types';
 
@@ -46,28 +45,4 @@ export async function getMyRegistrations({ page = 1, size = 20 }: { page?: numbe
     throw new Error('소설 목록을 불러오지 못했습니다.');
   }
   return res.json() as Promise<MyRegistrationListResponse>;
-}
-
-// 소설 거래 정보 조회 (h_ct, ct_data, 작가 pk_own, price, 서버 pk_enc/pk_own, h_k).
-// 거래 불가(ACTIVE 아님) 또는 미존재 시 서버가 오류를 반환한다.
-export async function getTradeInfo(id: number): Promise<TradeInfo> {
-  const res = await authFetch(`/api/novels/${id}/trade`);
-
-  if (!res.ok) {
-    const data = await parseError(res);
-    throw new Error(data?.message || data?.error || '거래 정보를 불러오지 못했습니다.');
-  }
-  return res.json() as Promise<TradeInfo>;
-}
-
-// 구매 승인 요청: contentId + txHash를 서버에 전달한다.
-// 서버가 contentId의 판매 상태(ACTIVE)를 검증하고, 판매 중이 아니면 오류를 반환한다.
-export async function requestPurchase(contentId: number, txHash: string): Promise<{ contentId: number; txHash: string }> {
-  const res = await authFetch(`/api/novels/${contentId}/purchase`, { method: 'POST', body: { txHash } });
-
-  if (!res.ok) {
-    const data = await parseError(res);
-    throw new Error(data?.message || data?.error || '구매 승인 요청에 실패했습니다.');
-  }
-  return res.json() as Promise<{ contentId: number; txHash: string }>;
 }

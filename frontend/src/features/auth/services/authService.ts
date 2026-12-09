@@ -153,7 +153,7 @@ export const authService = {
 
   async logout(): Promise<void> {
     try {
-      await request('/auth/logout', { method: 'POST', token: getAccessToken() });
+      await request('/api/auth/logout', { method: 'POST', token: getAccessToken() });
     } finally {
       clearAccessToken();
     }

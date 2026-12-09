@@ -23,10 +23,11 @@ export default function NovelsPage() {
         <Link to="/novels">목록</Link>
         <Link to="/novels/new">등록</Link>
         <Link to="/novels/mine">내 소설</Link>
+        <Link to="/purchases">구매 목록</Link>
         <LogoutButton />
       </nav>
 
-      {showSuccess && <div className="success-banner">소설이 등록되었습니다.</div>}
+      {showSuccess && <div className="success-banner">소설 등록요청이 완료되었습니다.</div>}
 
       <NovelList />
     </main>

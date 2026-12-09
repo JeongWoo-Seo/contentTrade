@@ -1,4 +1,4 @@
-import { SymmetricKeyEncryption } from './encryption';
+import { SymmetricKeyEncryption } from '../../../utils/crypto/encryption';
 
 // 스마트 컨트랙트의 ENA(struct {r, ct})에 대응하는 암호화 잔액.
 export interface Ena {

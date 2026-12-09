@@ -49,15 +49,3 @@ export interface MyRegistrationListResponse {
   total: number;
 }
 
-// 거래 정보 조회 응답 (GET /api/novels/:id/trade)
-export interface TradeInfo {
-  hCt: string;
-  ctData: string;
-  authorPkEnc: string;
-  authorPkOwn: string;
-  price: number;
-  hK: string;
-  serverPkEnc: string;
-  serverPkOwn: string;
-  alreadyPurchased: boolean;
-}

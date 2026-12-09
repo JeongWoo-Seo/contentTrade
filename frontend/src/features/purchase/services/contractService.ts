@@ -1,6 +1,6 @@
 import { Contract, JsonRpcProvider, Wallet } from 'ethers';
 import type { Groth16Proof } from 'snarkjs';
-import type { Ena } from '../../../utils/crypto/balance';
+import type { Ena } from './balance';
 import ContentTradeArtifact from "../../../blockchain/ContentTrade.json";
 
 const CONTENT_TRADE_ABI = ContentTradeArtifact.abi;
@@ -78,10 +78,10 @@ export async function submitPurchaseContent({
   const provider = new JsonRpcProvider(RPC_URL);
   const signer = new Wallet(privateKey, provider);
   const contract = new Contract(
-  contractAddress,
-  CONTENT_TRADE_ABI,
-  signer,
-);
+    contractAddress,
+    CONTENT_TRADE_ABI,
+    signer,
+  );
 
   // 1. Groth16 Proof 변환
   const a = [BigInt(proof.pi_a[0]), BigInt(proof.pi_a[1])];
@@ -104,4 +104,45 @@ export async function submitPurchaseContent({
   await tx.wait();
 
   return tx.hash;
+}
+
+// 승인 트랜잭션 조회 결과: txHash로 blockchain에서 approveTrade 트랜잭션을 조회하고,
+// calldata에서 복호화에 필요한 publicSignals를 추출한다.
+export interface ApprovalTransactionData {
+  txHash: string;
+  from: string;
+  to: string | null;
+  blockNumber: number | null;
+  data: string; // raw calldata
+  publicSignals: string[]; // approveTrade publicSignals (uint256[6])
+}
+
+export async function getApprovalTransaction(txHash: string): Promise<ApprovalTransactionData> {
+  const provider = new JsonRpcProvider(RPC_URL);
+  const tx = await provider.getTransaction(txHash);
+  if (!tx) {
+    throw new Error(`승인 트랜잭션을 찾을 수 없습니다: ${txHash}`);
+  }
+
+  const receipt = await provider.getTransactionReceipt(txHash);
+
+  if (!receipt || receipt.status !== 1) {
+    throw new Error("승인 트랜잭션이 성공적으로 처리되지 않았습니다.");
+  }
+
+  if (!tx.to) {
+    throw new Error("컨트랙트 주소가 없습니다.");
+  }
+  const contract = new Contract(tx.to!, CONTENT_TRADE_ABI, provider);
+  const decoded = contract.interface.decodeFunctionData('approveTrade', tx.data);
+  const publicSignals = (decoded.publicSignals as readonly bigint[]).map((v) => v.toString());
+
+  return {
+    txHash,
+    from: tx.from,
+    to: tx.to,
+    blockNumber: tx.blockNumber,
+    data: tx.data,
+    publicSignals,
+  };
 }

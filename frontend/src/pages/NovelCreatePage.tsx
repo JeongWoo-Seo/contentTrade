@@ -11,6 +11,7 @@ export default function NovelCreatePage() {
         <Link to="/novels">목록</Link>
         <Link to="/novels/new">등록</Link>
         <Link to="/novels/mine">내 소설</Link>
+        <Link to="/purchases">구매 목록</Link>
         <LogoutButton />
       </nav>
 

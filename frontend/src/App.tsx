@@ -4,6 +4,8 @@ import AuthPage from './pages/AuthPage';
 import NovelsPage from './pages/NovelsPage';
 import NovelCreatePage from './pages/NovelCreatePage';
 import MyRegistrationsPage from './pages/MyRegistrationsPage';
+import PurchasesPage from './pages/PurchasesPage';
+import ContentViewPage from './pages/ContentViewPage';
 import './App.css';
 
 export default function App() {
@@ -33,6 +35,22 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MyRegistrationsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/purchases"
+            element={
+              <ProtectedRoute>
+                <PurchasesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/purchases/:purchaseId"
+            element={
+              <ProtectedRoute>
+                <ContentViewPage />
               </ProtectedRoute>
             }
           />

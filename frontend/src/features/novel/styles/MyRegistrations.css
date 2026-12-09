@@ -85,3 +85,60 @@
   align-items: center;
   gap: 0.5rem;
 }
+
+
+.view-content-button {
+  display: inline-block;
+  margin-top: 0.75rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid #2563eb;
+  border-radius: 0.5rem;
+  background: #2563eb;
+  color: #fff;
+  text-decoration: none;
+  font-size: 0.875rem;
+}
+
+.content-view {
+  border: 1px solid #e5e7eb;
+  border-radius: 0.75rem;
+  padding: 1rem;
+  background: #fff;
+}
+
+.content-view-title {
+  margin: 0 0 0.75rem;
+  font-size: 1.25rem;
+}
+
+.content-view-body {
+  min-height: 8rem;
+  padding: 1rem;
+  border: 1px dashed #d1d5db;
+  border-radius: 0.5rem;
+  color: #6b7280;
+  white-space: pre-wrap;
+  text-align: left;
+}
+
+.content-view-info {
+  margin: 1rem 0 0;
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.875rem;
+}
+
+.content-view-info dt {
+  color: #6b7280;
+}
+
+.content-view-info dd {
+  margin: 0;
+  word-break: break-all;
+}
+
+.mono {
+  font-family: monospace;
+  font-size: 0.75rem;
+}
