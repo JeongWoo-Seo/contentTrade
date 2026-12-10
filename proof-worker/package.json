@@ -10,6 +10,7 @@
     "db_generate": "npx prisma generate",
     "generate_input": "tsx src/test/generate_regist_content.ts",
     "generate_approve_trade_input": "tsx src/test/generate_trade_approve_input.ts",
+    "test": "node --import tsx --test src/test/content-encryption.test.ts",
     "grpc_install": "npm install @content-trade/grpc-contract"
   },
   "keywords": [],

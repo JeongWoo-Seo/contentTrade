@@ -26,7 +26,7 @@ import { wrapDataEncKey } from "./key-wrapping.js";
 // 공개 신호 순서: [pk_own, h_k, h_ct, h_data]
 // ------------------------------------------------------------
 
-// 원문 byte 길이를 저장하기 위한 3 bytes
+// 원문 byte 길이를 저장하기 위한 3 bytes 
 const PLAIN_TEXT_LENGTH_BYTES = 3;
 
 // [4 bytes length][plaintext][0x80][0x00 ...] padding 후 총 byte 수
@@ -228,12 +228,12 @@ export function decryptContent(
 }
 
 /**
- * [4 bytes length][plaintext][0x80][0x00 ...] 로 padding.
+ * [3 bytes length][plaintext][0x80][0x00 ...] 로 padding.
  */
 function padPlaintext(plaintext: Buffer): Buffer {
   const padded = Buffer.alloc(PADDED_CONTENT_BYTES, 0x00);
 
-  padded.writeUInt32BE(plaintext.length, 0);
+  padded.writeUIntBE(plaintext.length, 0, PLAIN_TEXT_LENGTH_BYTES);
 
   plaintext.copy(padded, PLAIN_TEXT_LENGTH_BYTES);
 
@@ -250,7 +250,7 @@ function unpadPlaintext(padded: Buffer): Buffer {
     throw new Error("Invalid padded plaintext length");
   }
 
-  const plaintextLength = padded.readUInt32BE(0);
+  const plaintextLength = padded.readUIntBE(0, PLAIN_TEXT_LENGTH_BYTES);
 
   if (plaintextLength > MAX_CONTENT_BYTES) {
     throw new Error("Invalid plaintext length");
