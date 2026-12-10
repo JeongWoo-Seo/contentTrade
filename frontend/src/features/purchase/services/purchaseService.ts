@@ -1,5 +1,5 @@
 import { authFetch } from '../../auth/services/authService';
-import type { TradeInfo, PurchaseListResponse, ContentViewData } from '../types';
+import type { TradeInfo, PurchaseListResponse, ContentViewData, CancelPurchaseResponse } from '../types';
 
 interface ApiErrorResponse {
   error?: string;
@@ -53,4 +53,14 @@ export async function getContentViewData(purchaseId: number): Promise<ContentVie
     throw new Error(data?.message || data?.error || '콘텐츠 열람 정보를 불러오지 못했습니다.');
   }
   return res.json() as Promise<ContentViewData>;
+}
+
+export async function cancelPurchase(purchaseId: number): Promise<CancelPurchaseResponse> {
+  const res = await authFetch(`/api/novels/purchaseList/${purchaseId}/cancel`, { method: 'POST' });
+
+  if (!res.ok) {
+    const data = await parseError(res);
+    throw new Error(data?.message || data?.error || '구매 취소 요청에 실패했습니다.');
+  }
+  return res.json() as Promise<CancelPurchaseResponse>;
 }
