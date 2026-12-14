@@ -90,6 +90,22 @@ export interface CompleteTradeApprovalResponse {
   message: string;
 }
 
+/**
+ * 거래 승인 트랜잭션 제출 권한 획득.
+ * Transaction Worker가 승인 트랜잭션 전송 직전에 호출한다.
+ */
+export interface AuthorizeTradeApprovalSubmissionRequest {
+  purchaseId: number;
+  jobId: string;
+}
+
+export interface AuthorizeTradeApprovalSubmissionResponse {
+  /** 제출 권한 획득 여부. 취소 요청이 있거나 이미 권한을 획득한 거래는 false. */
+  authorized: boolean;
+  purchaseId: number;
+  message: string;
+}
+
 function createBaseGetContentRegistrationRequest(): GetContentRegistrationRequest {
   return { registrationId: 0, jobId: "" };
 }
@@ -1131,6 +1147,212 @@ export const CompleteTradeApprovalResponse: MessageFns<CompleteTradeApprovalResp
   },
 };
 
+function createBaseAuthorizeTradeApprovalSubmissionRequest(): AuthorizeTradeApprovalSubmissionRequest {
+  return { purchaseId: 0, jobId: "" };
+}
+
+export const AuthorizeTradeApprovalSubmissionRequest: MessageFns<AuthorizeTradeApprovalSubmissionRequest> = {
+  encode(message: AuthorizeTradeApprovalSubmissionRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.purchaseId !== 0) {
+      writer.uint32(8).int32(message.purchaseId);
+    }
+    if (message.jobId !== "") {
+      writer.uint32(18).string(message.jobId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): AuthorizeTradeApprovalSubmissionRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseAuthorizeTradeApprovalSubmissionRequest();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 8) {
+              break;
+            }
+
+            message.purchaseId = reader.int32();
+            continue;
+          }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.jobId = reader.string();
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): AuthorizeTradeApprovalSubmissionRequest {
+    return {
+      purchaseId: isSet(object.purchaseId)
+        ? globalThis.Number(object.purchaseId)
+        : isSet(object.purchase_id)
+        ? globalThis.Number(object.purchase_id)
+        : 0,
+      jobId: isSet(object.jobId)
+        ? globalThis.String(object.jobId)
+        : isSet(object.job_id)
+        ? globalThis.String(object.job_id)
+        : "",
+    };
+  },
+
+  toJSON(message: AuthorizeTradeApprovalSubmissionRequest): unknown {
+    const obj: any = {};
+    if (message.purchaseId !== 0) {
+      obj.purchaseId = Math.round(message.purchaseId);
+    }
+    if (message.jobId !== "") {
+      obj.jobId = message.jobId;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<AuthorizeTradeApprovalSubmissionRequest>, I>>(
+    base?: I,
+  ): AuthorizeTradeApprovalSubmissionRequest {
+    return AuthorizeTradeApprovalSubmissionRequest.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<AuthorizeTradeApprovalSubmissionRequest>, I>>(
+    object: I,
+  ): AuthorizeTradeApprovalSubmissionRequest {
+    const message = createBaseAuthorizeTradeApprovalSubmissionRequest();
+    message.purchaseId = object.purchaseId ?? 0;
+    message.jobId = object.jobId ?? "";
+    return message;
+  },
+};
+
+function createBaseAuthorizeTradeApprovalSubmissionResponse(): AuthorizeTradeApprovalSubmissionResponse {
+  return { authorized: false, purchaseId: 0, message: "" };
+}
+
+export const AuthorizeTradeApprovalSubmissionResponse: MessageFns<AuthorizeTradeApprovalSubmissionResponse> = {
+  encode(message: AuthorizeTradeApprovalSubmissionResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.authorized !== false) {
+      writer.uint32(8).bool(message.authorized);
+    }
+    if (message.purchaseId !== 0) {
+      writer.uint32(16).int32(message.purchaseId);
+    }
+    if (message.message !== "") {
+      writer.uint32(26).string(message.message);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): AuthorizeTradeApprovalSubmissionResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseAuthorizeTradeApprovalSubmissionResponse();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 8) {
+              break;
+            }
+
+            message.authorized = reader.bool();
+            continue;
+          }
+          case 2: {
+            if (tag !== 16) {
+              break;
+            }
+
+            message.purchaseId = reader.int32();
+            continue;
+          }
+          case 3: {
+            if (tag !== 26) {
+              break;
+            }
+
+            message.message = reader.string();
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): AuthorizeTradeApprovalSubmissionResponse {
+    return {
+      authorized: isSet(object.authorized) ? globalThis.Boolean(object.authorized) : false,
+      purchaseId: isSet(object.purchaseId)
+        ? globalThis.Number(object.purchaseId)
+        : isSet(object.purchase_id)
+        ? globalThis.Number(object.purchase_id)
+        : 0,
+      message: isSet(object.message) ? globalThis.String(object.message) : "",
+    };
+  },
+
+  toJSON(message: AuthorizeTradeApprovalSubmissionResponse): unknown {
+    const obj: any = {};
+    if (message.authorized !== false) {
+      obj.authorized = message.authorized;
+    }
+    if (message.purchaseId !== 0) {
+      obj.purchaseId = Math.round(message.purchaseId);
+    }
+    if (message.message !== "") {
+      obj.message = message.message;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<AuthorizeTradeApprovalSubmissionResponse>, I>>(
+    base?: I,
+  ): AuthorizeTradeApprovalSubmissionResponse {
+    return AuthorizeTradeApprovalSubmissionResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<AuthorizeTradeApprovalSubmissionResponse>, I>>(
+    object: I,
+  ): AuthorizeTradeApprovalSubmissionResponse {
+    const message = createBaseAuthorizeTradeApprovalSubmissionResponse();
+    message.authorized = object.authorized ?? false;
+    message.purchaseId = object.purchaseId ?? 0;
+    message.message = object.message ?? "";
+    return message;
+  },
+};
+
 export type MarketServiceService = typeof MarketServiceService;
 export const MarketServiceService = {
   getContentRegistration: {
@@ -1180,6 +1402,19 @@ export const MarketServiceService = {
       Buffer.from(CompleteTradeApprovalResponse.encode(value).finish()),
     responseDeserialize: (value: Buffer): CompleteTradeApprovalResponse => CompleteTradeApprovalResponse.decode(value),
   },
+  authorizeTradeApprovalSubmission: {
+    path: "/market.MarketService/AuthorizeTradeApprovalSubmission" as const,
+    requestStream: false as const,
+    responseStream: false as const,
+    requestSerialize: (value: AuthorizeTradeApprovalSubmissionRequest): Buffer =>
+      Buffer.from(AuthorizeTradeApprovalSubmissionRequest.encode(value).finish()),
+    requestDeserialize: (value: Buffer): AuthorizeTradeApprovalSubmissionRequest =>
+      AuthorizeTradeApprovalSubmissionRequest.decode(value),
+    responseSerialize: (value: AuthorizeTradeApprovalSubmissionResponse): Buffer =>
+      Buffer.from(AuthorizeTradeApprovalSubmissionResponse.encode(value).finish()),
+    responseDeserialize: (value: Buffer): AuthorizeTradeApprovalSubmissionResponse =>
+      AuthorizeTradeApprovalSubmissionResponse.decode(value),
+  },
 } as const;
 
 export interface MarketServiceServer extends UntypedServiceImplementation {
@@ -1187,6 +1422,10 @@ export interface MarketServiceServer extends UntypedServiceImplementation {
   completeContentRegistration: handleUnaryCall<CompleteContentRegistrationRequest, CompleteContentRegistrationResponse>;
   getTradeApproval: handleUnaryCall<GetTradeApprovalRequest, GetTradeApprovalResponse>;
   completeTradeApproval: handleUnaryCall<CompleteTradeApprovalRequest, CompleteTradeApprovalResponse>;
+  authorizeTradeApprovalSubmission: handleUnaryCall<
+    AuthorizeTradeApprovalSubmissionRequest,
+    AuthorizeTradeApprovalSubmissionResponse
+  >;
 }
 
 export interface MarketServiceClient extends Client {
@@ -1249,6 +1488,21 @@ export interface MarketServiceClient extends Client {
     metadata: Metadata,
     options: Partial<CallOptions>,
     callback: (error: ServiceError | null, response: CompleteTradeApprovalResponse) => void,
+  ): ClientUnaryCall;
+  authorizeTradeApprovalSubmission(
+    request: AuthorizeTradeApprovalSubmissionRequest,
+    callback: (error: ServiceError | null, response: AuthorizeTradeApprovalSubmissionResponse) => void,
+  ): ClientUnaryCall;
+  authorizeTradeApprovalSubmission(
+    request: AuthorizeTradeApprovalSubmissionRequest,
+    metadata: Metadata,
+    callback: (error: ServiceError | null, response: AuthorizeTradeApprovalSubmissionResponse) => void,
+  ): ClientUnaryCall;
+  authorizeTradeApprovalSubmission(
+    request: AuthorizeTradeApprovalSubmissionRequest,
+    metadata: Metadata,
+    options: Partial<CallOptions>,
+    callback: (error: ServiceError | null, response: AuthorizeTradeApprovalSubmissionResponse) => void,
   ): ClientUnaryCall;
 }
 

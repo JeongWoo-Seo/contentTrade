@@ -8,6 +8,7 @@ service MarketService {
 
   rpc GetTradeApproval (GetTradeApprovalRequest) returns (GetTradeApprovalResponse);
   rpc CompleteTradeApproval(CompleteTradeApprovalRequest) returns (CompleteTradeApprovalResponse);
+  rpc AuthorizeTradeApprovalSubmission(AuthorizeTradeApprovalSubmissionRequest) returns (AuthorizeTradeApprovalSubmissionResponse);
 }
 
 message GetContentRegistrationRequest {
@@ -97,4 +98,18 @@ message CompleteTradeApprovalRequest {
 message CompleteTradeApprovalResponse {
   bool   success = 1;
   string message = 2;
+}
+
+// 거래 승인 트랜잭션 제출 권한 획득.
+// Transaction Worker가 승인 트랜잭션 전송 직전에 호출한다.
+message AuthorizeTradeApprovalSubmissionRequest {
+  int32  purchase_id = 1;
+  string job_id      = 2;
+}
+
+message AuthorizeTradeApprovalSubmissionResponse {
+  // 제출 권한 획득 여부. 취소 요청이 있거나 이미 권한을 획득한 거래는 false.
+  bool   authorized  = 1;
+  int32  purchase_id = 2;
+  string message     = 3;
 }
