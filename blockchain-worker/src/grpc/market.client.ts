@@ -22,6 +22,20 @@ export function completeContentRegistration(
   });
 }
 
+export function authorizeTradeApprovalSubmission(
+  request: Market.AuthorizeTradeApprovalSubmissionRequest,
+): Promise<Market.AuthorizeTradeApprovalSubmissionResponse> {
+  return new Promise((resolve, reject) => {
+    client.authorizeTradeApprovalSubmission(request, (error, response) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      resolve(response);
+    });
+  });
+}
+
 export function closeMarketClient(): void {
   client.close();
 }

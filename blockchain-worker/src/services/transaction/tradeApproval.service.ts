@@ -5,6 +5,10 @@ import { isError } from "ethers";
 import { transactionRepository } from "../../repositories/transation.repository.js";
 import { tradeApprovalTransactionRepository } from "../../repositories/trade-approval.repository.js";
 import { submitTransaction, buildTransaction } from "./common.sevice.js";
+import { authorizeTradeApprovalSubmission } from "../../grpc/market.client.js";
+import { withGrpcRetry } from "../../utils/retry.js";
+import { grpc } from "@content-trade/grpc-contract";
+import { isGrpcError } from "../../grpc/error.js";
 
 /**
  * Trade Approval Transaction 처리
@@ -78,7 +82,42 @@ export async function processTradeApproval(
         });
 
         // ============================================================
-        // 4. TX 전송
+        // 4. 제출 권한 획득 (Market gRPC)
+        // ============================================================
+        try {
+            const authorization = await authorizeTradeApprovalSubmissionWithRetry({
+                jobId: job.approvalJobId!,
+                purchaseId: job.purchaseId,
+            });
+
+            if (!authorization.authorized) {
+                await failTradeApprovalJobWithRetry(
+                    job,
+                    authorization.message || "trade approval submission not authorized",
+                );
+
+                return;
+            }
+        } catch (error) {
+            if (isGrpcError(error)) {
+                if (
+                    error.code === grpc.status.NOT_FOUND ||
+                    error.code === grpc.status.INVALID_ARGUMENT
+                ) {
+                    await failTradeApprovalJobWithRetry(
+                        job,
+                        error.details,
+                    );
+
+                    return;
+                }
+            }
+
+            throw error;
+        }
+
+        // ============================================================
+        // 5. TX 전송
         // ============================================================
         const submitted = await submitTransaction(transaction);
 
@@ -229,6 +268,22 @@ async function buildTradeApprovalTransactionWithRetry(
 }
 
 // ============================================================
+// 4. 제출 권한 획득 (Market gRPC)
+// ============================================================
+
+async function authorizeTradeApprovalSubmissionWithRetry(
+    input: { jobId: string; purchaseId: number },
+) {
+    return withGrpcRetry(
+        () => authorizeTradeApprovalSubmission({
+            purchaseId: input.purchaseId,
+            jobId: input.jobId,
+        }),
+        { operationName: `authorize trade approval submission jobId=${input.jobId}` },
+    );
+}
+
+// ============================================================
 // 6. SUBMITTED 저장
 // ============================================================
 
@@ -242,11 +297,11 @@ async function markTradeApprovalSubmittedWithRetry({
     nonce: number;
 }) {
     return retryBase(() =>
-            transactionRepository.markTradeApprovalSubmitted({
-                jobId,
-                txHash,
-                nonce,
-            }),
+        transactionRepository.markTradeApprovalSubmitted({
+            jobId,
+            txHash,
+            nonce,
+        }),
         { operationName: `mark trade approval SUBMITTED jobId=${jobId}` },
     );
 }
