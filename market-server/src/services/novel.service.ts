@@ -323,6 +323,8 @@ export const novelService = {
         title: item.content.title,
         price: item.content.price.toNumber(),
         status: item.status,
+        approvalStatus: item.approvalStatus,
+        cancelStatus: item.cancelStatus,
         rejectionReason: item.rejectionReason,
         approvalTxHash: item.approvalTxHash,
         createdAt: item.createdAt,
@@ -355,6 +357,95 @@ export const novelService = {
       encryptedData: Buffer.from(purchase.content.encryptedData).toString("hex"),
       ctR: purchase.content.ctR,
       hK: purchase.content.hK,
+    };
+  },
+
+  // 구매 취소 요청.
+  async cancelPurchase(userId: number, purchaseId: number) {
+    if (!Number.isInteger(purchaseId) || purchaseId < 1) {
+      throw new ApiError(404, "NOT_FOUND", "존재하지 않는 구매입니다.");
+    }
+
+    const purchase = await buyHistoryRepository.cancelPurchaseAtomic(
+      purchaseId,
+      userId,
+    );
+
+    if (!purchase) {
+      throw new ApiError(404, "NOT_FOUND", "존재하지 않는 구매입니다.");
+    }
+
+    // 취소 요청을 했는데 cancelStatus이 변하지 않은 경우
+    if (purchase.cancelStatus === "NONE") {
+      throw new ApiError(409, "NOT_CANCELLABLE", "취소할 수 없는 상태입니다.");
+    }
+
+    return {
+      purchaseId: purchase.id,
+      status: purchase.status,
+      approvalStatus: purchase.approvalStatus,
+      cancelStatus: purchase.cancelStatus,
+    };
+  },
+
+  // 거래 승인 트랜잭션 제출 권한 획득 (Transaction Worker의 gRPC 호출).
+  // PROCESSING → SUBMITTED 조건부 원자적 전이.
+  async authorizeTradeApprovalSubmission(purchaseId: number) {
+    if (!Number.isInteger(purchaseId) || purchaseId < 1) {
+      throw new ApiError(400, "INVALID_ARGUMENT", "잘못된 구매 ID입니다.");
+    }
+
+    const purchase = await buyHistoryRepository.authorizeTradeApprovalSubmission(purchaseId);
+
+    if (purchase) {
+      return {
+        authorized: true,
+        purchaseId,
+        message: "authorized",
+      };
+    }
+
+    //구매 승인이 실패한 경우 원인 확인
+    const current = await buyHistoryRepository.findStatusById(purchaseId);
+
+    if (!current) {
+      throw new ApiError(404, "NOT_FOUND", "존재하지 않는 구매입니다.");
+    }
+
+    // 구매 취소된 경우
+    if (current.cancelStatus !== "NONE") {
+      return {
+        authorized: false,
+        purchaseId,
+        message: "cancel_requested",
+      };
+    }
+
+    // 이전에 구매 승인한 경우 재요청이 구매 승인으로 전달
+    if (current.approvalStatus === "SUBMITTED") {
+      return {
+        authorized: true,
+        purchaseId,
+        message: "already_authorized",
+      };
+    }
+
+    // 거래가 완료되거나 거절된 경우
+    if (
+      current.approvalStatus === "CONFIRMED" ||
+      current.approvalStatus === "FAILED"
+    ) {
+      return {
+        authorized: false,
+        purchaseId,
+        message: "already_finished",
+      };
+    }
+
+    return {
+      authorized: false,
+      purchaseId,
+      message: "not_processing",
     };
   },
 };

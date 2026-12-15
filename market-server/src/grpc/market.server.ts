@@ -1,6 +1,7 @@
 import grpc from "@grpc/grpc-js";
 import { Market } from "@content-trade/grpc-contract";
 import { novelService } from "../services/novel.service.js"
+import { ApiError } from "../utils/errors.js";
 
 
 export function createGrpcServer() {
@@ -10,7 +11,7 @@ export function createGrpcServer() {
         Market.MarketServiceService,
         {
             getContentRegistration: async (
-                call: {request: Market.GetContentRegistrationRequest},
+                call: { request: Market.GetContentRegistrationRequest },
                 callback: grpc.sendUnaryData<Market.GetContentRegistrationResponse>
             ) => {
                 try {
@@ -131,6 +132,58 @@ export function createGrpcServer() {
                     return callback({
                         code: grpc.status.INTERNAL,
                         message: error instanceof Error ? error.message : "Internal server error",
+                    });
+                }
+            },
+
+            authorizeTradeApprovalSubmission: async (
+                call: { request: Market.AuthorizeTradeApprovalSubmissionRequest },
+                callback: grpc.sendUnaryData<Market.AuthorizeTradeApprovalSubmissionResponse>
+            ) => {
+                try {
+                    const { purchaseId, jobId } = call.request;
+
+                    console.log(
+                        `[market-server] `,
+                        `AuthorizeTradeApprovalSubmission`,
+                        `purchaseId=${purchaseId}`,
+                        `jobId=${jobId}`
+                    );
+
+                    const result = await novelService.authorizeTradeApprovalSubmission(purchaseId);
+
+                    return callback(null, {
+                        authorized: result.authorized,
+                        purchaseId: result.purchaseId,
+                        message: result.message,
+                    });
+
+                } catch (error) {
+                    console.error(error);
+
+                    if (error instanceof ApiError) {
+                        let code: grpc.status;
+
+                        if (error.status === 400) {
+                            code = grpc.status.INVALID_ARGUMENT;
+                        } else if (error.status === 404) {
+                            code = grpc.status.NOT_FOUND;
+                        } else {
+                            code = grpc.status.INTERNAL;
+                        }
+
+                        return callback({
+                            code,
+                            message: error.message,
+                        });
+                    }
+
+                    return callback({
+                        code: grpc.status.INTERNAL,
+                        message:
+                            error instanceof Error
+                                ? error.message
+                                : "Internal server error",
                     });
                 }
             }

@@ -33,6 +33,21 @@ enum BuyStatus {
   REJECTED   // 거래 거절
 }
 
+enum ApprovalStatus {
+  PENDING     // 거래 승인 대기 (승인 절차 시작 전)
+  PROCESSING  // 거래 승인 처리 중 (증명 생성/트랜잭션 처리)
+  SUBMITTED   // 트랜잭션 제출 완료 (영수증 확인 대기)
+  CONFIRMED   // 영수증 확인 완료 (승인 확정)
+  FAILED      // 승인 실패
+}
+
+enum CancelStatus {
+  NONE      // 취소 요청 없음
+  REQUESTED // 취소 요청 기록
+  CANCELLED // 취소 완료 (제출 전 보장)
+  TOO_LATE  // 취소 불가 (이미 제출 진행)
+}
+
 enum OutboxJobType {
   CONTENT_REGISTRATION
   TRADE_APPROVAL
@@ -242,6 +257,12 @@ model BuyHistory {
 
   // 거래 상태
   status BuyStatus @default(REVIEWING)
+
+  // 거래 승인 상태 (승인 트랜잭션 제출 라이프사이클)
+  approvalStatus ApprovalStatus @default(PENDING) @map("approval_status")
+
+  // 거래 취소 상태
+  cancelStatus CancelStatus @default(NONE) @map("cancel_status")
 
   // 거래 거절 사유
   rejectionReason String? @map("rejection_reason") @db.Text

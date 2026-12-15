@@ -1,6 +1,8 @@
 import { prisma } from "../lib/prisma.js";
 import { outboxRepository } from "./outbox.repository.js";
 
+export type CancelFinalizeOutcome = "CANCELLED" | "TOO_LATE" | "NOT_CANCELLABLE" | "ALREADY_SET";
+
 export const buyHistoryRepository = {
   // 특정 사용자의 특정 소설 구매 이력 조회 (진행중/완료 여부 확인용).
   async findByBuyerAndContent(buyerId: number, contentId: number) {
@@ -44,6 +46,8 @@ export const buyHistoryRepository = {
           id: true,
           contentId: true,
           status: true,
+          approvalStatus: true,
+          cancelStatus: true,
           rejectionReason: true,
           approvalTxHash: true,
           createdAt: true,
@@ -71,6 +75,22 @@ export const buyHistoryRepository = {
           select: { title: true, encryptedData: true, ctR: true, hK: true },
         },
       },
+    });
+  },
+
+  // 구매 취소 요청 처리용: 소유자 확인 + 승인/취소 상태 조회.
+  async findByIdWithStatus(purchaseId: number, buyerId: number) {
+    return prisma.buyHistory.findFirst({
+      where: { id: purchaseId, buyerId },
+      select: { id: true, status: true, approvalStatus: true, cancelStatus: true },
+    });
+  },
+
+  // 거래 승인 제출 권한 사유 판별용: purchaseId로 승인/취소 상태 조회.
+  async findStatusById(id: number) {
+    return prisma.buyHistory.findUnique({
+      where: { id },
+      select: { id: true, status: true, approvalStatus: true, cancelStatus: true },
     });
   },
 
@@ -104,11 +124,6 @@ export const buyHistoryRepository = {
     });
   },
 
-  /**
-   * 구매 이력 상태를 REVIEWING → APPROVING/REJECTED로 전이한다.
-   * APPROVING(정상)인 경우 거래 승인 절차용 Outbox(TRADE_APPROVAL)를 함께 생성한다.
-   * REVIEWING에서만 전이하므로 중복 결과 메시지에도 멱등하다.
-   */
   async markPurchaseStatusWithOutbox({
     id,
     status,
@@ -122,9 +137,10 @@ export const buyHistoryRepository = {
   }) {
     return prisma.$transaction(async (tx) => {
       const updated = await tx.buyHistory.updateMany({
-        where: { id, status: "REVIEWING" },
+        where: { id, status: "REVIEWING", cancelStatus: "NONE" },
         data: {
           status,
+          approvalStatus: status === "APPROVING" ? "PROCESSING" : "FAILED",
           rejectionReason: status === "REJECTED" ? (rejectionReason ?? null) : undefined,
         },
       });
@@ -146,6 +162,85 @@ export const buyHistoryRepository = {
     });
   },
 
+  // 구매 취소 요청: 소유권 확인 + 취소 상태 원자적 변경.
+  // 이미 CANCELLED / TOO_LATE라면 기존 상태를 유지하여 멱등성을 보장한다.
+  async cancelPurchaseAtomic(purchaseId: number, buyerId: number) {
+    const result = await prisma.$queryRaw<
+      {
+        id: number;
+        status: string;
+        approval_status: string;
+        cancel_status: string;
+      }[]
+    >`
+    UPDATE buy_history
+    SET cancel_status = CASE
+    WHEN approval_status IN ('PENDING', 'PROCESSING')
+      THEN 'CANCELLED'::"CancelStatus"
+
+    WHEN approval_status = 'SUBMITTED'
+      THEN 'TOO_LATE'::"CancelStatus"
+    END
+    WHERE id = ${purchaseId}
+      AND buyer_id = ${buyerId}
+      AND cancel_status NOT IN ('CANCELLED', 'TOO_LATE')
+      AND approval_status IN ('PENDING', 'PROCESSING', 'SUBMITTED')
+    RETURNING
+      id,
+      status,
+      approval_status,
+      cancel_status
+    `;
+
+    if (result.length === 0) {
+      return null;
+    }
+
+    const purchase = result[0];
+
+    return {
+      id: purchase.id,
+      status: purchase.status,
+      approvalStatus: purchase.approval_status,
+      cancelStatus: purchase.cancel_status,
+    };
+  },
+
+  // 거래 승인 트랜잭션 제출 권한 획득.
+  // PROCESSING + 취소 요청 없음 상태에서만 SUBMITTING으로 전이한다.
+  async authorizeTradeApprovalSubmission(purchaseId: number) {
+    const result = await prisma.$queryRaw<
+      {
+        id: number;
+        approval_status: string;
+        cancel_status: string;
+      }[]
+    >`
+    UPDATE buy_history
+    SET approval_status = 'SUBMITTED'::"ApprovalStatus"
+    WHERE id = ${purchaseId}
+      AND approval_status = 'PROCESSING'
+      AND cancel_status = 'NONE'
+    RETURNING
+      id,
+      approval_status,
+      cancel_status
+  `;
+
+    if (result.length === 0) {
+      return null;
+    }
+
+    const purchase = result[0];
+
+    return {
+      id: purchase.id,
+      approvalStatus: purchase.approval_status,
+      cancelStatus: purchase.cancel_status,
+    };
+  },
+
+
   /**
    * 거래 승인 성공 처리. APPROVING → APPROVED로 전이하며 approvalTxHash를 저장한다.
    * APPROVING에서만 전이하므로 중복 결과 메시지에도 멱등하다.
@@ -153,7 +248,7 @@ export const buyHistoryRepository = {
   async markTradeApprovalConfirmed(purchaseId: number, approvalTxHash: string) {
     const updated = await prisma.buyHistory.updateManyAndReturn({
       where: { id: purchaseId, status: "APPROVING" },
-      data: { status: "APPROVED", approvalTxHash },
+      data: { status: "APPROVED", approvalStatus: "CONFIRMED", approvalTxHash },
     });
 
     if (updated.length === 0) {
@@ -165,12 +260,13 @@ export const buyHistoryRepository = {
 
   /**
    * 거래 승인 실패 처리. APPROVING → REJECTED로 전이하며 rejectionReason을 저장한다.
+   * 취소 확정된 거래(cancelStatus != NONE)는 건드리지 않는다.
    * APPROVING에서만 전이하므로 중복 결과 메시지에도 멱등하다.
    */
   async markTradeApprovalFailed(purchaseId: number, reason: string) {
     const updated = await prisma.buyHistory.updateManyAndReturn({
-      where: { id: purchaseId, status: "APPROVING" },
-      data: { status: "REJECTED", rejectionReason: reason },
+      where: { id: purchaseId, status: "APPROVING", cancelStatus: "NONE" },
+      data: { status: "REJECTED", approvalStatus: "FAILED", rejectionReason: reason },
     });
 
     if (updated.length === 0) {

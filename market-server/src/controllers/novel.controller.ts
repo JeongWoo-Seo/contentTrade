@@ -38,4 +38,9 @@ export const novelController = {
     const result = await novelService.getContentViewData(req.userId!, Number(req.params.purchaseId));
     res.json(result);
   }),
+
+  cancelPurchase: asyncHandler(async (req: Request, res: Response) => {
+    const result = await novelService.cancelPurchase(req.userId!, Number(req.params.purchaseId));
+    res.json(result);
+  }),
 };
