@@ -1,4 +1,5 @@
-import { Kafka, type Consumer } from "kafkajs";
+import type { Consumer } from "kafkajs";
+import { createKafka } from "./kafka.js";
 import { randomUUID } from "node:crypto";
 import { env } from "../config/env.js";
 import type { JobResultMessage, AccountRegistrationResultMessage, AccountResultMessage, PurchaseResultMessage } from "./types.js";
@@ -8,24 +9,21 @@ import { userRepository } from "../repositories/user.repository.js";
 import { buyHistoryRepository } from "../repositories/buy-history.repository.js";
 import { withDbRetry } from "../utils/retry.js";
 
-const kafka = new Kafka({
-    clientId: `${env.kafkaServerIdPrefix}-consumer`,
-    brokers: env.kafkaBrokers,
-});
-
-const consumer: Consumer = kafka.consumer({
+const jobResultConsumer: Consumer = createKafka(
+    `${env.kafkaServerIdPrefix}-job-result-consumer`,
+).consumer({
     groupId: env.kafkaGroupId,
 });
 
 export async function connectJobResultConsumer(): Promise<void> {
-    await consumer.connect();
+    await jobResultConsumer.connect();
 
-    await consumer.subscribe({
+    await jobResultConsumer.subscribe({
         topic: env.kafkaMarketJobResultTopic,
         fromBeginning: false,
     });
 
-    await consumer.run({
+    await jobResultConsumer.run({
         eachMessage: async ({ message }) => {
             if (!message.value) {
                 return;
@@ -51,7 +49,7 @@ export async function connectJobResultConsumer(): Promise<void> {
 }
 
 export async function disconnectJobResultConsumer(): Promise<void> {
-    await consumer.disconnect();
+    await jobResultConsumer.disconnect();
 }
 
 async function handleJobResult(
@@ -114,9 +112,33 @@ async function handleJobResult(
 
 // blockchain-worker가 발행하는 가입 확인 결과를 소비해 회원 상태를 전이한다.
 // market_job_result와는 별도 group으로, 결과 토픽을 전용으로 소비한다.
-const accountResultConsumer: Consumer = kafka.consumer({
+const accountResultConsumer: Consumer = createKafka(
+    `${env.kafkaServerIdPrefix}-account-result-consumer`,
+).consumer({
     groupId: `${env.kafkaGroupId}-account-result`,
 });
+
+// Kafka 이벤트 로깅 (REQUEST_TIMEOUT/CONNECT/DISCONNECT/CRASH 원인 추적용)
+function attachConsumerEvents(consumer: Consumer, label: string): void {
+    consumer.on("consumer.connect", (event) => {
+        console.log(`[market-server] ${label} CONNECT:`, event);
+    });
+    consumer.on("consumer.disconnect", (event) => {
+        console.log(`[market-server] ${label} DISCONNECT:`, event);
+    });
+    consumer.on("consumer.crash", (event) => {
+        console.error(
+            `[market-server] ${label} CRASH: groupId=${event.payload.groupId} restart=${event.payload.restart}`,
+            event.payload.error,
+        );
+    });
+    consumer.on("consumer.network.request_timeout", (event) => {
+        console.warn(`[market-server] ${label} REQUEST_TIMEOUT:`, event);
+    });
+}
+
+attachConsumerEvents(jobResultConsumer, "job-result-consumer");
+attachConsumerEvents(accountResultConsumer, "account-result-consumer");
 
 export async function connectAccountResultConsumer(): Promise<void> {
     await accountResultConsumer.connect();

@@ -10,10 +10,19 @@ const producer = kafka.producer({
   },
 });
 
+// Kafka 이벤트 로깅 (REQUEST_TIMEOUT/CONNECT/DISCONNECT 원인 추적용)
+producer.on("producer.connect", (event) => {
+  console.log("[market-server] Kafka producer CONNECT:", event);
+});
+producer.on("producer.disconnect", (event) => {
+  console.log("[market-server] Kafka producer DISCONNECT:", event);
+});
+producer.on("producer.network.request_timeout", (event) => {
+  console.warn("[market-server] Kafka producer REQUEST_TIMEOUT:", event);
+});
+
 export async function startProducer() {
   await producer.connect();
-
-  console.log("Kafka producer connected");
 }
 
 export async function disconnectProducer(): Promise<void> {
