@@ -2,6 +2,7 @@ import grpc from "@grpc/grpc-js";
 import { Market } from "@content-trade/grpc-contract";
 import { novelService } from "../services/novel.service.js"
 import { ApiError } from "../utils/errors.js";
+import { healthService } from "../health/index.js";
 
 
 export function createGrpcServer() {
@@ -186,6 +187,14 @@ export function createGrpcServer() {
                                 : "Internal server error",
                     });
                 }
+            },
+
+            healthCheck: (
+                _call: { request: Market.HealthCheckRequest },
+                callback: grpc.sendUnaryData<Market.HealthCheckResponse>
+            ) => {
+                // HealthMonitor가 캐시한 최신 상태만 반환 (요청 시 실제 검사 없음)
+                return callback(null, healthService.getGrpcHealthPayload());
             }
         },
     );

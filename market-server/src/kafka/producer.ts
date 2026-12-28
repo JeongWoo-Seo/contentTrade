@@ -21,12 +21,20 @@ producer.on("producer.network.request_timeout", (event) => {
   console.warn("[market-server] Kafka producer REQUEST_TIMEOUT:", event);
 });
 
+let producerConnected = false;
+
 export async function startProducer() {
   await producer.connect();
+  producerConnected = true;
 }
 
 export async function disconnectProducer(): Promise<void> {
   await producer.disconnect();
+  producerConnected = false;
+}
+
+export function isProducerConnected(): boolean {
+  return producerConnected;
 }
 
 export async function sendProofRequested(

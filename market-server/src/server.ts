@@ -6,6 +6,7 @@ import { startProducer, disconnectProducer, ensureTopics } from "./kafka/produce
 import { env } from "./config/env.js";
 import { connectJobResultConsumer, disconnectJobResultConsumer, connectAccountResultConsumer, disconnectAccountResultConsumer } from "./kafka/consumer.js";
 import { startGrpcServer } from "./grpc/grpc.server.js";
+import { healthMonitor } from "./health/index.js";
 import { OutboxWorker } from "./workers/outbox.worker.js";
 import { contractService } from "./services/contract.service.js";
 
@@ -44,6 +45,9 @@ async function startServer() {
     // grpc
     startGrpcServer();
 
+    // Health Monitor (주기적 의존성 검사)
+    healthMonitor.start();
+
     // Outbox Worker
     const outboxWorker = new OutboxWorker();
     outboxWorker.start().catch((error) => {
@@ -65,6 +69,7 @@ async function startServer() {
       console.log(`Received ${signal}, shutting down...`);
       try {
         outboxWorker.stop();
+        healthMonitor.stop();
         await disconnectProducer();
         await disconnectJobResultConsumer();
         await disconnectAccountResultConsumer();

@@ -3,6 +3,12 @@ import { createGrpcServer } from "./market.server.js";
 
 const GRPC_PORT = Number(process.env.GRPC_PORT) || 50051;
 
+let grpcServerStarted = false;
+
+export function isGrpcServerStarted(): boolean {
+  return grpcServerStarted;
+}
+
 export function startGrpcServer() {
   const grpcServer = createGrpcServer();
 
@@ -15,6 +21,7 @@ export function startGrpcServer() {
         return;
       }
 
+      grpcServerStarted = true;
       console.log(`gRPC server running on ${port}`);
     }
   );

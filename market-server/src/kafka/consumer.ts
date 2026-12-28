@@ -15,8 +15,11 @@ const jobResultConsumer: Consumer = createKafka(
     groupId: env.kafkaGroupId,
 });
 
+let jobResultConnected = false;
+
 export async function connectJobResultConsumer(): Promise<void> {
     await jobResultConsumer.connect();
+    jobResultConnected = true;
 
     await jobResultConsumer.subscribe({
         topic: env.kafkaMarketJobResultTopic,
@@ -50,6 +53,7 @@ export async function connectJobResultConsumer(): Promise<void> {
 
 export async function disconnectJobResultConsumer(): Promise<void> {
     await jobResultConsumer.disconnect();
+    jobResultConnected = false;
 }
 
 async function handleJobResult(
@@ -140,9 +144,11 @@ function attachConsumerEvents(consumer: Consumer, label: string): void {
 attachConsumerEvents(jobResultConsumer, "job-result-consumer");
 attachConsumerEvents(accountResultConsumer, "account-result-consumer");
 
+let accountResultConnected = false;
+
 export async function connectAccountResultConsumer(): Promise<void> {
     await accountResultConsumer.connect();
-
+    accountResultConnected = true;
     await accountResultConsumer.subscribe({
         topic: env.kafkaTxReceiptResultTopic,
         fromBeginning: false,
@@ -179,6 +185,11 @@ export async function connectAccountResultConsumer(): Promise<void> {
 
 export async function disconnectAccountResultConsumer(): Promise<void> {
     await accountResultConsumer.disconnect();
+    accountResultConnected = false;
+}
+
+export function areConsumersConnected(): boolean {
+    return jobResultConnected && accountResultConnected;
 }
 
 /**

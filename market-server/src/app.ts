@@ -5,6 +5,8 @@ import authRoutes from "./routes/auth.routes.js";
 import novelRoutes from "./routes/novel.routes.js";
 import contractRoutes from "./routes/contract.routes.js";
 import { errorHandler } from "./utils/errors.js";
+import { createHealthRouter } from "./health/router.js";
+import { healthService } from "./health/index.js";
 
 const app = express();
 
@@ -29,6 +31,7 @@ app.get("/", (_req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/novels", novelRoutes);
 app.use("/api/contracts", contractRoutes);
+app.use("/health", createHealthRouter(healthService));
 
 // Error handler 향후 등록 필요
 app.use(errorHandler);

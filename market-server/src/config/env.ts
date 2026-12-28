@@ -25,4 +25,9 @@ export const env = {
 
   // Outbox Worker polling 주기 (ms)
   outboxWorkerIntervalMs: Number(process.env.OUTBOX_WORKER_INTERVAL_MS) || 1000,
+
+  // Health Monitor
+  healthCheckIntervalMs: Number(process.env.HEALTH_CHECK_INTERVAL_MS ?? 5000),
+  healthFailureThreshold: Number(process.env.HEALTH_FAILURE_THRESHOLD ?? 3),
+  healthRecoveryThreshold: Number(process.env.HEALTH_RECOVERY_THRESHOLD ?? 3),
 };
