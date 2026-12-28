@@ -9,6 +9,7 @@ service MarketService {
   rpc GetTradeApproval (GetTradeApprovalRequest) returns (GetTradeApprovalResponse);
   rpc CompleteTradeApproval(CompleteTradeApprovalRequest) returns (CompleteTradeApprovalResponse);
   rpc AuthorizeTradeApprovalSubmission(AuthorizeTradeApprovalSubmissionRequest) returns (AuthorizeTradeApprovalSubmissionResponse);
+  rpc HealthCheck(HealthCheckRequest) returns (HealthCheckResponse);
 }
 
 message GetContentRegistrationRequest {
@@ -112,4 +113,17 @@ message AuthorizeTradeApprovalSubmissionResponse {
   bool   authorized  = 1;
   int32  purchase_id = 2;
   string message     = 3;
+}
+
+// Market 서버 Health Check.
+// HealthMonitor가 주기적으로 검사한 최신 상태를 반환한다(요청 시 실제 검사 없음).
+message HealthCheckRequest {}
+
+message HealthCheckResponse {
+  bool   healthy = 1;   // 전체 상태 (true = HEALTHY)
+  string status  = 2;   // "HEALTHY" | "UNHEALTHY"
+  string database = 3;  // "HEALTHY" | "UNHEALTHY" | "UNKNOWN"
+  string grpc_server = 4;
+  string kafka = 5;
+  string timestamp = 6; // epoch ms (string)
 }

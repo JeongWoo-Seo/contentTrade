@@ -106,6 +106,26 @@ export interface AuthorizeTradeApprovalSubmissionResponse {
   message: string;
 }
 
+/**
+ * Market 서버 Health Check.
+ * HealthMonitor가 주기적으로 검사한 최신 상태를 반환한다(요청 시 실제 검사 없음).
+ */
+export interface HealthCheckRequest {
+}
+
+export interface HealthCheckResponse {
+  /** 전체 상태 (true = HEALTHY) */
+  healthy: boolean;
+  /** "HEALTHY" | "UNHEALTHY" */
+  status: string;
+  /** "HEALTHY" | "UNHEALTHY" | "UNKNOWN" */
+  database: string;
+  grpcServer: string;
+  kafka: string;
+  /** epoch ms (string) */
+  timestamp: string;
+}
+
 function createBaseGetContentRegistrationRequest(): GetContentRegistrationRequest {
   return { registrationId: 0, jobId: "" };
 }
@@ -1353,6 +1373,211 @@ export const AuthorizeTradeApprovalSubmissionResponse: MessageFns<AuthorizeTrade
   },
 };
 
+function createBaseHealthCheckRequest(): HealthCheckRequest {
+  return {};
+}
+
+export const HealthCheckRequest: MessageFns<HealthCheckRequest> = {
+  encode(_: HealthCheckRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): HealthCheckRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseHealthCheckRequest();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(_: any): HealthCheckRequest {
+    return {};
+  },
+
+  toJSON(_: HealthCheckRequest): unknown {
+    const obj: any = {};
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<HealthCheckRequest>, I>>(base?: I): HealthCheckRequest {
+    return HealthCheckRequest.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<HealthCheckRequest>, I>>(_: I): HealthCheckRequest {
+    const message = createBaseHealthCheckRequest();
+    return message;
+  },
+};
+
+function createBaseHealthCheckResponse(): HealthCheckResponse {
+  return { healthy: false, status: "", database: "", grpcServer: "", kafka: "", timestamp: "" };
+}
+
+export const HealthCheckResponse: MessageFns<HealthCheckResponse> = {
+  encode(message: HealthCheckResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.healthy !== false) {
+      writer.uint32(8).bool(message.healthy);
+    }
+    if (message.status !== "") {
+      writer.uint32(18).string(message.status);
+    }
+    if (message.database !== "") {
+      writer.uint32(26).string(message.database);
+    }
+    if (message.grpcServer !== "") {
+      writer.uint32(34).string(message.grpcServer);
+    }
+    if (message.kafka !== "") {
+      writer.uint32(42).string(message.kafka);
+    }
+    if (message.timestamp !== "") {
+      writer.uint32(50).string(message.timestamp);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): HealthCheckResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseHealthCheckResponse();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 8) {
+              break;
+            }
+
+            message.healthy = reader.bool();
+            continue;
+          }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.status = reader.string();
+            continue;
+          }
+          case 3: {
+            if (tag !== 26) {
+              break;
+            }
+
+            message.database = reader.string();
+            continue;
+          }
+          case 4: {
+            if (tag !== 34) {
+              break;
+            }
+
+            message.grpcServer = reader.string();
+            continue;
+          }
+          case 5: {
+            if (tag !== 42) {
+              break;
+            }
+
+            message.kafka = reader.string();
+            continue;
+          }
+          case 6: {
+            if (tag !== 50) {
+              break;
+            }
+
+            message.timestamp = reader.string();
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): HealthCheckResponse {
+    return {
+      healthy: isSet(object.healthy) ? globalThis.Boolean(object.healthy) : false,
+      status: isSet(object.status) ? globalThis.String(object.status) : "",
+      database: isSet(object.database) ? globalThis.String(object.database) : "",
+      grpcServer: isSet(object.grpcServer)
+        ? globalThis.String(object.grpcServer)
+        : isSet(object.grpc_server)
+        ? globalThis.String(object.grpc_server)
+        : "",
+      kafka: isSet(object.kafka) ? globalThis.String(object.kafka) : "",
+      timestamp: isSet(object.timestamp) ? globalThis.String(object.timestamp) : "",
+    };
+  },
+
+  toJSON(message: HealthCheckResponse): unknown {
+    const obj: any = {};
+    if (message.healthy !== false) {
+      obj.healthy = message.healthy;
+    }
+    if (message.status !== "") {
+      obj.status = message.status;
+    }
+    if (message.database !== "") {
+      obj.database = message.database;
+    }
+    if (message.grpcServer !== "") {
+      obj.grpcServer = message.grpcServer;
+    }
+    if (message.kafka !== "") {
+      obj.kafka = message.kafka;
+    }
+    if (message.timestamp !== "") {
+      obj.timestamp = message.timestamp;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<HealthCheckResponse>, I>>(base?: I): HealthCheckResponse {
+    return HealthCheckResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<HealthCheckResponse>, I>>(object: I): HealthCheckResponse {
+    const message = createBaseHealthCheckResponse();
+    message.healthy = object.healthy ?? false;
+    message.status = object.status ?? "";
+    message.database = object.database ?? "";
+    message.grpcServer = object.grpcServer ?? "";
+    message.kafka = object.kafka ?? "";
+    message.timestamp = object.timestamp ?? "";
+    return message;
+  },
+};
+
 export type MarketServiceService = typeof MarketServiceService;
 export const MarketServiceService = {
   getContentRegistration: {
@@ -1415,6 +1640,15 @@ export const MarketServiceService = {
     responseDeserialize: (value: Buffer): AuthorizeTradeApprovalSubmissionResponse =>
       AuthorizeTradeApprovalSubmissionResponse.decode(value),
   },
+  healthCheck: {
+    path: "/market.MarketService/HealthCheck" as const,
+    requestStream: false as const,
+    responseStream: false as const,
+    requestSerialize: (value: HealthCheckRequest): Buffer => Buffer.from(HealthCheckRequest.encode(value).finish()),
+    requestDeserialize: (value: Buffer): HealthCheckRequest => HealthCheckRequest.decode(value),
+    responseSerialize: (value: HealthCheckResponse): Buffer => Buffer.from(HealthCheckResponse.encode(value).finish()),
+    responseDeserialize: (value: Buffer): HealthCheckResponse => HealthCheckResponse.decode(value),
+  },
 } as const;
 
 export interface MarketServiceServer extends UntypedServiceImplementation {
@@ -1426,6 +1660,7 @@ export interface MarketServiceServer extends UntypedServiceImplementation {
     AuthorizeTradeApprovalSubmissionRequest,
     AuthorizeTradeApprovalSubmissionResponse
   >;
+  healthCheck: handleUnaryCall<HealthCheckRequest, HealthCheckResponse>;
 }
 
 export interface MarketServiceClient extends Client {
@@ -1503,6 +1738,21 @@ export interface MarketServiceClient extends Client {
     metadata: Metadata,
     options: Partial<CallOptions>,
     callback: (error: ServiceError | null, response: AuthorizeTradeApprovalSubmissionResponse) => void,
+  ): ClientUnaryCall;
+  healthCheck(
+    request: HealthCheckRequest,
+    callback: (error: ServiceError | null, response: HealthCheckResponse) => void,
+  ): ClientUnaryCall;
+  healthCheck(
+    request: HealthCheckRequest,
+    metadata: Metadata,
+    callback: (error: ServiceError | null, response: HealthCheckResponse) => void,
+  ): ClientUnaryCall;
+  healthCheck(
+    request: HealthCheckRequest,
+    metadata: Metadata,
+    options: Partial<CallOptions>,
+    callback: (error: ServiceError | null, response: HealthCheckResponse) => void,
   ): ClientUnaryCall;
 }
 
