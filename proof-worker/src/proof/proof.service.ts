@@ -1,7 +1,11 @@
 import { ContentEncryptionResult } from "../crypto/content-encryption.js";
 import { groth16 } from "snarkjs";
-import { DecryptedTradeOrder } from "../service/proof.service.js";
+import { DecryptedTradeOrder } from "./types.js";
 import { EncResult } from "../crypto/encryption.js";
+
+// singleThread: false → ffjavascript 내부 멀티스레드 worker pool 활성화 (증명 생성 가속).
+// Proof Child Process에서 증명을 1개씩만 생성하므로 코어 과구독 없이 단일 증명 레이턴시를 줄인다.
+const SINGLE_THREAD = false;
 
 const CONTENT_REGISTRATION_WASM = "artifacts/regist_content/regist_content.wasm";
 const CONTENT_REGISTRATION_ZKEY = "artifacts/regist_content/regist_content_final.zkey";
@@ -53,6 +57,9 @@ export async function generateProofForContentRegistration(
       circuitInput,
       CONTENT_REGISTRATION_WASM,
       CONTENT_REGISTRATION_ZKEY,
+      undefined,
+      undefined,
+      { singleThread: SINGLE_THREAD },
     );
 
     return {
@@ -126,6 +133,9 @@ export async function generateProofForTradeApprove(
       circuitInput,
       TRADE_APPROVAL_WASM,
       TRADE_APPROVAL_ZKEY,
+      undefined,
+      undefined,
+      { singleThread: SINGLE_THREAD },
     );
 
     return {

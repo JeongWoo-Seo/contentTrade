@@ -1,77 +1,28 @@
-import { generateProofForContentRegistration, generateProofForTradeApprove } from "../proof/proof.service.js";
 import { transactionRepository } from "../repositories/transaction.repository.js"
-import { encryptContent, type ContentEncryptionResult } from "../crypto/content-encryption.js";
 import { withDbRetry, withGrpcRetry } from "../utils/retry.js";
 import type { ProofRequestedMessage } from "../kafka/types.js";
 import { getContentRegistrationSource, getTradeApproval } from "../grpc/market.client.js";
 import { Market } from "@content-trade/grpc-contract";
 import { PublicKeyEncryption, type PublicCiphertext } from "../crypto/encryption.js";
-import { poseidonHash, parseFieldElement } from "../crypto/poseidon.js";
+import { poseidonHash } from "../crypto/poseidon.js";
+import type { DecryptedTradeOrder } from "../proof/types.js";
+import type { ContentRegistrationProofResult } from "../proof/proof-generation.js";
+
+// Proof 생성(WASM/snarkjs)은 proof-generation.ts로 분리되어 Worker Process에서만 로드된다.
+// 기존 경로(service/proof.service) 참조 코드 호환을 위해 재수출한다.
+export { createContentRegistrationProof, createTradeApproveProof } from "../proof/proof-generation.js";
+export type {
+    CreateContentRegistrationProofInput,
+    ContentRegistrationProofResult,
+    TradeApproveProofResult,
+    TradeApproveProofInput,
+} from "../proof/proof-generation.js";
 
 
 /////////////////////////////
 // content registration
 /////////////////////////////
 
-export interface CreateContentRegistrationProofInput {
-    jobId: string;
-    registrationId: number;
-    originalText: string;
-    authorPkOwn: string;
-}
-
-export interface ContentRegistrationProofResult {
-    proof: string;
-    publicSignals: string;
-    encryption: ContentEncryptionResult;
-}
-
-export async function createContentRegistrationProof(
-    input: CreateContentRegistrationProofInput,
-): Promise<
-    | {
-        success: true;
-        result: ContentRegistrationProofResult;
-    }
-    | {
-        success: false;
-        reason: string;
-    }
-> {
-    const encryptStart = performance.now();
-
-    // 1. 콘텐츠 암호화
-    const encrypted = encryptContent(input.originalText, input.authorPkOwn);
-    if (!encrypted.success) {
-        return encrypted;
-    }
-
-    const encryptDuration = performance.now() - encryptStart;
-    console.info(
-        `[proof-worker] step=encryptContent status=${encrypted.success ? "completed" : "failed"} durationMs=${encryptDuration.toFixed(2)}`,
-    );
-
-    const proofStart = performance.now();
-    // 2. ZK Proof 생성
-    const proof = await generateProofForContentRegistration(encrypted.result);
-    if (!proof.success) {
-        return proof;
-    }
-
-    const proofDuration = performance.now() - proofStart;
-    console.info(
-        `[proof-worker] step=generateProof status=${proof.success ? "completed" : "failed"} durationMs=${proofDuration.toFixed(2)} proofType=CONTENT_REGISTRATION`,
-    );
-
-    return {
-        success: true,
-        result: {
-            proof: proof.result.proof,
-            publicSignals: proof.result.publicSignals,
-            encryption: encrypted.result,
-        },
-    };
-}
 
 export async function saveContentRegistrationWithRetry(
     input: {
@@ -130,29 +81,6 @@ export async function getContentRegistrationSourceWithRetry(
 // trade approve
 /////////////////////////////
 
-export interface DecryptedTradeOrder {
-    pk_own_auth: bigint;
-    r_cm: bigint;
-    fee_svr: bigint;
-    fee_auth: bigint;
-    h_k: bigint;
-    pk_enc_cons: [bigint, bigint];
-}
-
-export interface TradeApproveProofResult {
-    proof: string;
-    publicSignals: string;
-}
-
-export interface TradeApproveProofInput {
-    jobId: string;
-    buyHistoryId: number;
-    cmAuth: string;
-    cmSvr: string;
-    pkOwnSvr: bigint;
-    decrypted: DecryptedTradeOrder;
-    dataEncKey: bigint;
-}
 
 export async function findTradeApprovalByPurchaseIdWithRetry(
     purchaseId: number,
@@ -264,52 +192,6 @@ export function verifyTradeOrder(
     return { success: true };
 }
 
-export async function createTradeApproveProof(
-    input: TradeApproveProofInput,
-): Promise<
-    | {
-        success: true;
-        result: TradeApproveProofResult;
-    }
-    | {
-        success: false;
-        reason: string;
-    }
-> {
-    const encryptStart = performance.now();
-
-    // 1. data enc key 암호화
-    const pubEnc = await PublicKeyEncryption.create();
-    const cipher = pubEnc.Enc(input.decrypted.pk_enc_cons, input.dataEncKey);
-
-    const encryptDuration = performance.now() - encryptStart;
-    console.info(
-        `[proof-worker] step=encryptKey durationMs=${encryptDuration.toFixed(2)}`,
-    );
-
-    const proofStart = performance.now();
-    const proof = await generateProofForTradeApprove({
-        cmAuth: input.cmAuth,
-        cmSvr: input.cmSvr,
-        pkOwnSvr:  input.pkOwnSvr,
-        order: input.decrypted,
-        cipher,
-        dataEncKey: input.dataEncKey
-    });
-    if (!proof.success) {
-        return proof;
-    }
-
-    const proofDuration = performance.now() - proofStart;
-    console.info(
-        `[proof-worker] step=generateProof status=${proof.success ? "completed" : "failed"} durationMs=${proofDuration.toFixed(2)} proofType=TRADE_APPROVE`,
-    );
-
-    return {
-        success: true,
-        result: proof.result
-    };
-}
 
 export async function saveTradeApprovalWithRetry(
     input: {

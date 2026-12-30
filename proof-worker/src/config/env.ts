@@ -30,6 +30,17 @@ export const env = {
   // gRPC (market-server)
   marketGrpcHost: process.env.MARKET_GRPC_HOST ?? "localhost:50051",
 
-  // Worker 개수 (Kafka consumer partition 수 결정)
-  proofWorkerCount: Number(process.env.PROOF_WORKER_COUNT ?? 1),
+  // 서버(인스턴스) 수 — Kafka topic partition 수 결정 (서버당 1 partition).
+  // 현재 1대, 증설이 필요할 때마다 증가시킨다.
+  proofServerCount: Number(process.env.PROOF_SERVER_COUNT ?? 1),
+
+  // Health Monitor
+  healthCheckIntervalMs: Number(process.env.HEALTH_CHECK_INTERVAL_MS ?? 5000),
+  healthFailureThreshold: Number(process.env.HEALTH_FAILURE_THRESHOLD ?? 3),
+  healthRecoveryThreshold: Number(process.env.HEALTH_RECOVERY_THRESHOLD ?? 3),
+  workerHeartbeatIntervalMs: Number(process.env.WORKER_HEARTBEAT_INTERVAL_MS ?? 5000),
+  workerUnresponsiveMs: Number(process.env.WORKER_UNRESPONSIVE_MS ?? 15000),
+
+  // Health HTTP
+  healthPort: Number(process.env.HEALTH_PORT ?? 8081),
 };
